@@ -1598,7 +1598,7 @@ input[type="password"]::-ms-clear {
   width: calc(100% - var(--sidebar-width));
   min-width: 0;
   max-width: calc(100% - var(--sidebar-width));
-  overflow-x: hidden;
+  overflow-x: clip; /* not 'hidden': that makes .app-main a scroll container and breaks the sticky topbar */
 }
 
 .app-main.sidebar-collapsed {
