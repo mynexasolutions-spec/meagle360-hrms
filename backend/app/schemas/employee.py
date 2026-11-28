@@ -19,7 +19,7 @@ class EmployeeCreate(BaseModel):
 class EmployeeInviteRequest(BaseModel):
     email: EmailStr
     full_name: str
-    employee_code: str
+    employee_code: str | None = None  # auto-generated (EMP-0001) when omitted
     role_id: UUID
     department_id: UUID | None = None
     manager_id: UUID | None = None

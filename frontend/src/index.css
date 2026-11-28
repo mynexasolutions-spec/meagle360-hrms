@@ -5889,17 +5889,19 @@ body input::placeholder, body textarea::placeholder { color: #475569; opacity: 1
 
 @media (max-width: 900px) { .studio-grid { margin-bottom: 96px; } }
 
-/* ── Invite Employee sheet: mobile ──────────────────────── */
+/* ── Invite Employee modal: 2-column grid on every screen, sized to fit without scrolling ── */
+.inv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+.inv-grid .inv-full { grid-column: 1 / -1; }
+.inv-grid .input-group { margin-bottom: 12px; min-width: 0; }
+.inv-grid .input-label { font-size: 0.78rem; }
+.inv-grid select.input-field, .inv-grid input.input-field { text-overflow: ellipsis; }
 @media (max-width: 640px) {
-  .inv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
-  .inv-grid .inv-full { grid-column: 1 / -1; }
-  .inv-grid .input-group { margin-bottom: 12px; min-width: 0; }
-  .inv-grid .input-label { font-size: 0.78rem; }
-  .inv-grid select.input-field, .inv-grid input.input-field { padding-left: 10px; padding-right: 8px; text-overflow: ellipsis; }
-  .inv-submit {
-    position: sticky; bottom: 0; z-index: 2; min-height: 46px;
-    box-shadow: 0 -10px 12px -6px #fff;
-  }
+  .inv-grid { column-gap: 10px; }
+  .inv-grid select.input-field, .inv-grid input.input-field { padding-left: 10px; padding-right: 8px; }
+  .inv-submit { min-height: 46px; }
+}
+@media (max-width: 340px) {
+  .inv-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ── Bank & PAN requests: cards on phones (no sideways scroll) ── */
@@ -6338,4 +6340,42 @@ body input::placeholder, body textarea::placeholder { color: #475569; opacity: 1
   .ai-more-help { border: none; background: none; color: #2563eb; font-weight: 700; font-size: 0.82rem; padding: 6px 12px; cursor: pointer; }
   .ai-stream { scrollbar-width: none; -ms-overflow-style: none; }
   .ai-stream::-webkit-scrollbar { display: none; }
+}
+
+/* ── SelectMenu: styled dropdown (replaces native <select> popups) ── */
+.sm-trigger {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 14px; min-height: 44px; text-align: left; cursor: pointer;
+  background: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--radius-md);
+  color: var(--text-primary); font-family: inherit; font-size: 0.9375rem;
+  transition: border-color .15s, box-shadow .15s, background .15s; outline: none;
+}
+.sm-trigger:hover { border-color: var(--border-active); background: #fff; }
+.sm-trigger:focus-visible, .sm-trigger.open { border-color: var(--accent-blue); box-shadow: 0 0 0 3px var(--accent-blue-light); background: #fff; }
+.sm-trigger.placeholder .sm-label { color: var(--text-muted); }
+.sm-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sm-chevron { flex-shrink: 0; color: var(--text-muted); transition: transform .18s; }
+.sm-trigger.open .sm-chevron { transform: rotate(180deg); color: var(--accent-blue); }
+.sm-required { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.inv-grid .input-group { position: relative; }
+.sm-list {
+  position: fixed; z-index: 2000; margin: 0; padding: 6px; list-style: none; overflow-y: auto;
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+  box-shadow: 0 16px 40px -8px rgba(15, 23, 42, .22), 0 4px 10px rgba(15, 23, 42, .06);
+  animation: smPop .14s ease-out; overscroll-behavior: contain;
+}
+@keyframes smPop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+.sm-opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 9px; cursor: pointer; min-height: 40px;
+  font-size: 0.9rem; color: var(--text-primary);
+}
+.sm-opt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-opt.none { color: var(--text-muted); }
+.sm-opt.active { background: var(--bg-hover); }
+.sm-opt.selected { color: var(--accent-blue); font-weight: 600; background: #eff6ff; }
+.sm-opt.selected svg { flex-shrink: 0; }
+@media (max-width: 640px) {
+  .sm-trigger { font-size: 16px; padding-left: 10px; padding-right: 8px; }
+  .sm-opt { min-height: 44px; font-size: 16px; }
 }

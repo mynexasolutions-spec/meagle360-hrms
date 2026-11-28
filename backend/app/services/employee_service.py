@@ -4,7 +4,9 @@ import secrets
 from uuid import UUID
 from sqlalchemy.orm import Session
 
+from app.models.department import Department
 from app.models.employee import Employee
+from app.models.site import Site
 from app.models.org_planning import VacantPosition
 from app.models.role import Role
 from app.models.user_account import UserAccount
@@ -210,20 +212,45 @@ class EmployeeService:
         if existing_email:
             raise ValueError("A user with this email already exists")
 
-        existing_code = (
-            self.db.query(Employee)
-            .filter(Employee.company_id == self.company_id, Employee.employee_code == data["employee_code"])
-            .first()
-        )
-        if existing_code:
-            raise ValueError("An employee with this employee code already exists in your organization")
+        employee_code = (data.get("employee_code") or "").strip()
+        if employee_code:
+            existing_code = (
+                self.db.query(Employee)
+                .filter(Employee.company_id == self.company_id, Employee.employee_code == employee_code)
+                .first()
+            )
+            if existing_code:
+                raise ValueError("An employee with this employee code already exists in your organization")
+        else:
+            employee_code = self._next_employee_code()
+
+        department_id = data.get("department_id")
+        manager_id = data.get("manager_id")
+        if manager_id is None and department_id:
+            # Reports to the department head unless a manager was given explicitly.
+            dept = (
+                self.db.query(Department)
+                .filter(Department.id == department_id, Department.company_id == self.company_id)
+                .first()
+            )
+            if dept and dept.head_id:
+                head = self.db.query(Employee).filter(Employee.id == dept.head_id).first()
+                if head and head.employment_status == "active":
+                    manager_id = head.id
+
+        site_id = data.get("site_id")
+        if site_id is None:
+            # A company with exactly one site doesn't make the admin pick it.
+            sites = self.db.query(Site.id).filter(Site.company_id == self.company_id).limit(2).all()
+            if len(sites) == 1:
+                site_id = sites[0][0]
 
         employee = self.repo.create({
             "full_name": data["full_name"],
-            "employee_code": data["employee_code"],
-            "department_id": data.get("department_id"),
-            "manager_id": data.get("manager_id"),
-            "site_id": data.get("site_id"),
+            "employee_code": employee_code,
+            "department_id": department_id,
+            "manager_id": manager_id,
+            "site_id": site_id,
             "date_of_hire": data["date_of_hire"],
             "employment_status": "active",
         })
@@ -246,6 +273,20 @@ class EmployeeService:
         invite_token = create_invite_token(user.id)
         email_sent = try_send_invite_email(user.email, employee.full_name, invite_token)
         return employee, user, invite_token, email_sent
+
+    def _next_employee_code(self) -> str:
+        """Next EMP-0001 style code: highest existing numeric EMP- code + 1."""
+        codes = (
+            self.db.query(Employee.employee_code)
+            .filter(Employee.company_id == self.company_id, Employee.employee_code.like("EMP-%"))
+            .all()
+        )
+        highest = 0
+        for (code,) in codes:
+            suffix = code[4:]
+            if suffix.isdigit():
+                highest = max(highest, int(suffix))
+        return f"EMP-{highest + 1:04d}"
 
     def resend_invite(self, employee_id: UUID, actor_employee_id: UUID | None = None) -> tuple[str, bool]:
         """Regenerate an invite token for an employee whose account hasn't

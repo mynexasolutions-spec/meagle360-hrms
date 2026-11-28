@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getDirectory, inviteEmployee, getDepartments, getRoles, getSites } from '../api/employees';
+import SelectMenu from '../components/SelectMenu';
 import { Users, Search, Plus, Copy, Check, LayoutGrid, List, Mail, UserCheck, UserX, FileText, Award, Building2, Layers, Move, LogOut } from 'lucide-react';
 import Modal from '../components/Modal';
 import StatCard from '../components/StatCard';
@@ -35,10 +36,8 @@ const AVATAR_COLORS = [
 const EMPTY_FORM = {
   email: '',
   full_name: '',
-  employee_code: '',
   role_id: '',
   department_id: '',
-  manager_id: '',
   site_id: '',
   date_of_hire: '',
 };
@@ -135,7 +134,7 @@ export default function EmployeeDirectory() {
   );
 
   const openInvite = () => {
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, date_of_hire: new Date().toISOString().slice(0, 10) });
     setInviteResult(null);
     setError('');
     setLinkCopied(false);
@@ -167,8 +166,7 @@ export default function EmployeeDirectory() {
       const payload = {
         ...form,
         department_id: form.department_id || null,
-        manager_id: form.manager_id || null,
-        site_id: form.site_id || null,
+        site_id: sites.length > 1 ? (form.site_id || null) : null,
       };
       const res = await inviteEmployee(payload);
       setInviteResult(res.data);
@@ -715,7 +713,7 @@ export default function EmployeeDirectory() {
 
       {/* Invite Employee Modal */}
       {showInvite && (
-        <Modal sheet title="Invite Employee" onClose={closeInvite}>
+        <Modal sheet compact title="Invite Employee" onClose={closeInvite}>
           {!inviteResult ? (
             <form onSubmit={handleInvite}>
               {error && (
@@ -744,67 +742,33 @@ export default function EmployeeDirectory() {
                 />
               </div>
               <div className="input-group">
-                <label className="input-label">Employee Code</label>
-                <input
-                  className="input-field"
-                  value={form.employee_code}
-                  onChange={(e) => setForm({ ...form, employee_code: e.target.value })}
+                <label className="input-label">Role</label>
+                <SelectMenu
+                  value={form.role_id}
+                  onChange={(v) => setForm({ ...form, role_id: v })}
+                  placeholder="Select a role"
                   required
+                  options={roles.map((r) => ({ value: r.id, label: r.name }))}
                 />
               </div>
               <div className="input-group">
-                <label className="input-label">Role</label>
-                <select
-                  className="input-field"
-                  value={form.role_id}
-                  onChange={(e) => setForm({ ...form, role_id: e.target.value })}
-                  required
-                >
-                  <option value="" disabled>Select a role</option>
-                  {roles.map((r) => (
-                    <option key={r.id} value={r.id}>{r.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="input-group">
                 <label className="input-label">Department</label>
-                <select
-                  className="input-field"
+                <SelectMenu
                   value={form.department_id}
-                  onChange={(e) => setForm({ ...form, department_id: e.target.value })}
-                >
-                  <option value="">No department</option>
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>{d.name}</option>
-                  ))}
-                </select>
+                  onChange={(v) => setForm({ ...form, department_id: v })}
+                  options={[{ value: '', label: 'No department' }, ...departments.map((d) => ({ value: d.id, label: d.name }))]}
+                />
               </div>
+              {sites.length > 1 && (
               <div className="input-group">
                 <label className="input-label">Site</label>
-                <select
-                  className="input-field"
+                <SelectMenu
                   value={form.site_id}
-                  onChange={(e) => setForm({ ...form, site_id: e.target.value })}
-                >
-                  <option value="">No site</option>
-                  {sites.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
-                </select>
+                  onChange={(v) => setForm({ ...form, site_id: v })}
+                  options={[{ value: '', label: 'No site' }, ...sites.map((x) => ({ value: x.id, label: x.name }))]}
+                />
               </div>
-              <div className="input-group">
-                <label className="input-label">Manager</label>
-                <select
-                  className="input-field"
-                  value={form.manager_id}
-                  onChange={(e) => setForm({ ...form, manager_id: e.target.value })}
-                >
-                  <option value="">No manager</option>
-                  {employees.map((e) => (
-                    <option key={e.id} value={e.id}>{e.full_name}</option>
-                  ))}
-                </select>
-              </div>
+              )}
               <div className="input-group">
                 <label className="input-label">Date of Hire</label>
                 <input
