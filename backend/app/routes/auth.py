@@ -5,7 +5,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import get_current_user, require_permissions, get_company_from_subdomain
+from app.dependencies import get_current_user, require_permissions, get_login_tenant
 from app.models.user_account import UserAccount
 import logging
 from app.config import get_settings
@@ -39,14 +39,14 @@ router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
-    tenant: "Company | None" = Depends(get_company_from_subdomain),
+    tenant: "Company | None" = Depends(get_login_tenant),
 ):
     """Authenticate with email + password, receive JWT.
 
-    If the request came in on a tenant subdomain (abc-corp.meagle360.com),
-    the authenticated user's company must match that subdomain's company —
-    this is what prevents a Company A account from logging in through
-    Company B's subdomain.
+    The authenticated user's company must match the company the host belongs
+    to (abc-corp.meagle360.com -> abc-corp, hrms.meagle360.com -> Meagle360
+    Corp) — this is what prevents a Company A account from logging in through
+    Company B's login page. tenant is None only on localhost (local dev).
     """
     user = authenticate_user(db, form_data.username, form_data.password)
     if not user:

@@ -213,3 +213,47 @@ def get_company_from_subdomain(request: Request, db: Session = Depends(get_db)) 
         return None
 
     return db.query(Company).filter(Company.subdomain == subdomain).first()
+
+
+# Hosts where tenant login is not bound to a company (local development only).
+_DEV_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "testserver"}
+_MAIN_HOST_LABEL = "hrms"
+
+
+def get_login_tenant(request: Request, db: Session = Depends(get_db)) -> Company | None:
+    """
+    Resolve which company a tenant login request is allowed to log into.
+
+    - <subdomain>.meagle360.com -> that company
+    - hrms.meagle360.com        -> settings.MAIN_HOST_TENANT_SUBDOMAIN (Meagle360 Corp)
+    - localhost / 127.0.0.1     -> None (local dev: any company)
+
+    Fails closed: any other host (other reserved subdomains, the bare domain,
+    a raw IP, an unknown subdomain) is rejected, instead of silently letting
+    every company's users log in as get_company_from_subdomain's None would.
+    """
+    from app.config import get_settings
+
+    host = request.headers.get("host", "").split(":")[0].lower()
+    if host in _DEV_HOSTS:
+        return None
+
+    parts = host.split(".")
+    label = parts[0] if len(parts) >= 3 else None
+    if label == _MAIN_HOST_LABEL:
+        target = get_settings().MAIN_HOST_TENANT_SUBDOMAIN
+    elif label and label not in RESERVED_SUBDOMAINS:
+        target = label
+    else:
+        target = None
+
+    company = (
+        db.query(Company).filter(Company.subdomain == target).first() if target else None
+    )
+    if company is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return company

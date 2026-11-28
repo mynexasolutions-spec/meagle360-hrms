@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     APP_BASE_URL: str = ""
     # Root domain tenants live under: https://<subdomain>.<TENANT_BASE_DOMAIN>
     TENANT_BASE_DOMAIN: str = "meagle360.com"
+    # The main app host (hrms.<TENANT_BASE_DOMAIN>) belongs to this one tenant;
+    # users of every other company must log in on their own subdomain.
+    MAIN_HOST_TENANT_SUBDOMAIN: str = "meagle360-corp"
     ALLOWED_ORIGINS: str = ""
 
     # -- ImageKit (ATS private resumes & documents) -----------
