@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint, false
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -54,6 +54,11 @@ class Employee(Base, TimestampMixin):
     date_of_hire: Mapped[date] = mapped_column(Date, nullable=False)
     employment_status: Mapped[str] = mapped_column(
         String(50), nullable=False, default="active"
+    )
+    # Per-person grant from an org admin to create group chats, on top of
+    # the chat:create_group role permission (see chat_service).
+    can_create_chat_groups: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
     )
 
     # ── Profile ───────────────────────────────────────────

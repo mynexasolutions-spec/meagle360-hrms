@@ -150,6 +150,7 @@ class EmployeeProfileResponse(BaseModel):
     email: str | None = None
     primary_role_id: UUID | None = None
     additional_role_ids: list[UUID] = []
+    can_create_chat_groups: bool = False
 
 
 class EmployeeRolesUpdate(BaseModel):
@@ -168,6 +169,7 @@ class EmployeeDirectoryItem(BaseModel):
     account_status: str = "no_login"  # no_login | invited | active
     role_names: list[str] = []
     email: str | None = None
+    can_create_chat_groups: bool = False
 
     class Config:
         from_attributes = True

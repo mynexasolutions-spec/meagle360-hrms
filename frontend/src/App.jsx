@@ -40,6 +40,7 @@ const OfferLetterStudio = lazy(() => import('./pages/OfferLetterStudio'));
 const RelievingLetterStudio = lazy(() => import('./pages/RelievingLetterStudio'));
 const Subscriptions = lazy(() => import('./pages/Subscriptions'));
 const Helpdesk = lazy(() => import('./pages/Helpdesk'));
+const Chat = lazy(() => import('./pages/Chat'));
 const EmployeeDocuments = lazy(() => import('./pages/EmployeeDocuments'));
 const AiAssistant = lazy(() => import('./pages/AiAssistant'));
 const PerformanceManagement = lazy(() => import('./pages/PerformanceManagement'));
@@ -188,6 +189,7 @@ function AppRoutes() {
           <Route path="profile" element={<MyProfile />} />
           <Route path="my-payslips" element={<MyPayslips />} />
           <Route path="action-tracker" element={<ActionTracker />} />
+          <Route path="chat" element={<Chat />} />
           <Route
             path="payroll"
             element={

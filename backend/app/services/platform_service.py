@@ -85,6 +85,7 @@ DEFAULT_ROLE_PERMISSIONS = {
         "leave:read": True, "leave:write": True, "leave:approve": True,
         "shifts:read": True, "shifts:write": True,
         "settings:read": True, "settings:write": True,
+        "chat:create_group": True, "chat:moderate": True,
         "expenses:read": True, "expenses:write": True, "expenses:approve": True,
         "payroll:read": True, "payroll:write": True, "payroll:approve": True,
         "ats:job:manage": True,

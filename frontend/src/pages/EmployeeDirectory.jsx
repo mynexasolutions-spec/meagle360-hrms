@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getDirectory, inviteEmployee, getDepartments, getRoles, getSites } from '../api/employees';
 import SelectMenu from '../components/SelectMenu';
-import { Users, Search, Plus, Copy, Check, LayoutGrid, List, Mail, UserCheck, UserX, FileText, Award, Building2, Layers, Move, LogOut } from 'lucide-react';
+import { Users, Search, Plus, Copy, Check, LayoutGrid, List, Mail, UserCheck, UserX, FileText, Award, Building2, Layers, Move, LogOut, MessagesSquare } from 'lucide-react';
 import Modal from '../components/Modal';
 import StatCard from '../components/StatCard';
 import useUrlFilters from '../utils/useUrlFilters';
@@ -535,7 +535,10 @@ export default function EmployeeDirectory() {
                       <div className="dir-card-avatar" style={{ background: AVATAR_COLORS[i % AVATAR_COLORS.length] }}>{initials}</div>
                     )}
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div className="dir-card-name">{emp.full_name}</div>
+                      <div className="dir-card-name">
+                        {emp.full_name}
+                        {emp.can_create_chat_groups && <> <span title="Can create chat groups" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: 8, background: '#dbeafe', color: '#1d4ed8', verticalAlign: 'middle' }}><MessagesSquare size={11} /> Groups</span></>}
+                      </div>
                       {(emp.work_email || emp.email) && <div className="dir-card-sub">{emp.work_email || emp.email}</div>}
                       <div className="dir-card-tags">
                         {emp.department_name && <span className="dir-tag dir-tag-dept">{emp.department_name}</span>}
@@ -622,6 +625,7 @@ export default function EmployeeDirectory() {
                       <div>
                         <div style={{ fontWeight: 700, fontSize: '0.925rem', color: '#0f172a', display: 'flex', alignItems: 'center', gap: 8 }}>
                           {emp.full_name}
+                          {emp.can_create_chat_groups && <span title="Can create chat groups" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: 8, background: '#dbeafe', color: '#1d4ed8', verticalAlign: 'middle' }}><MessagesSquare size={11} /> Groups</span>}
                           {isNotice(emp) && (
                             <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 8px', borderRadius: 8, background: '#fef3c7', color: '#92400e' }}>
                               Notice · LWD {fmtDate(emp.last_working_date)}

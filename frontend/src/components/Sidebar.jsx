@@ -27,7 +27,10 @@ import {
   Megaphone,
   ScrollText,
   FolderCheck,
+  MessagesSquare,
 } from 'lucide-react';
+import { getChatBadgeCount } from '../api/chat';
+import { CHAT_CHANGED, subscribeChat } from '../utils/chatSocket';
 import { getPendingDocumentCount } from '../api/documents';
 import { DOCUMENTS_CHANGED } from './documents/shared';
 import { useAuth } from '../context/AuthContext';
@@ -101,6 +104,7 @@ const NAV_GROUPS = [
       { path: '/documents', label: 'My Documents', icon: FileText, pendingBadge: 'documents' },
       { path: '/performance', label: 'Performance', icon: Award, audience: 'employee', permission: 'employees:read' },
       { path: '/helpdesk', label: 'Helpdesk', icon: LifeBuoy },
+      { path: '/chat', label: 'Group Chat', icon: MessagesSquare, pendingBadge: 'chat' },
     ],
   },
   {
@@ -194,7 +198,7 @@ export default function Sidebar({ sidebarOpen, permissions, roleName }) {
   const { isPlanExpired } = useAuth();
   const location = useLocation();
   const [showAiModal, setShowAiModal] = useState(false);
-  const [pending, setPending] = useState({ policies: 0, documents: 0 });
+  const [pending, setPending] = useState({ policies: 0, documents: 0, chat: 0 });
 
   useEffect(() => {
     if (isPlanExpired) return undefined;
@@ -208,7 +212,10 @@ export default function Sidebar({ sidebarOpen, permissions, roleName }) {
     };
     const stopPolicies = watch('policies', POLICIES_CHANGED, getPendingPolicyCount);
     const stopDocuments = watch('documents', DOCUMENTS_CHANGED, getPendingDocumentCount);
-    return () => { stopPolicies(); stopDocuments(); };
+    const stopChat = watch('chat', CHAT_CHANGED, getChatBadgeCount);
+    // Keeps the chat socket open app-wide so the badge updates live.
+    const stopSocket = subscribeChat(() => {});
+    return () => { stopPolicies(); stopDocuments(); stopChat(); stopSocket(); };
   }, [isPlanExpired]);
 
   // Default state (Hybrid approach):

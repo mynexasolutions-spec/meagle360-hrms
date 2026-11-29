@@ -53,6 +53,7 @@ class EmployeeService:
             "account_status": _account_status(account),
             "role_names": [r.name for r in account.all_roles] if account else [],
             "email": account.email if account else None,
+            "can_create_chat_groups": e.can_create_chat_groups,
         }
 
     def get_employee(self, employee_id: UUID):
@@ -107,6 +108,7 @@ class EmployeeService:
             "email": account.email if account else None,
             "primary_role_id": account.role_id if account else None,
             "additional_role_ids": [link.role_id for link in account.role_links] if account else [],
+            "can_create_chat_groups": e.can_create_chat_groups,
         }
 
     def set_additional_roles(self, employee_id: UUID, additional_role_ids: list, actor_employee_id: UUID | None = None):

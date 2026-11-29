@@ -10,9 +10,10 @@ import {
   updateEmployeeRoles,
 } from '../api/employees';
 import { getGratuityStatus, getFnfForEmployee, initiateFnf, processFnf } from '../api/payroll';
+import { getChatRights, setGroupCreator } from '../api/chat';
 import {
   ArrowLeft, Copy, Pencil, UserX, UserCheck, Mail, FileText, Shield, LogOut, Award,
-  Briefcase, KeyRound, User, Wallet, TrendingUp,
+  Briefcase, KeyRound, User, Wallet, TrendingUp, MessagesSquare,
 } from 'lucide-react';
 import Modal from '../components/Modal';
 import DocumentChecklist from '../components/documents/DocumentChecklist';
@@ -92,6 +93,29 @@ export default function EmployeeProfile() {
   const [inviteLink, setInviteLink] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  // Org admins (chat:moderate) decide who else may create group chats.
+  const [isChatModerator, setIsChatModerator] = useState(false);
+  const [savingChat, setSavingChat] = useState(false);
+
+  useEffect(() => {
+    getChatRights().then((r) => setIsChatModerator(r.data.is_moderator)).catch(() => {});
+  }, [user?.id]);
+
+  const toggleChatCreator = async (allowed) => {
+    setSavingChat(true);
+    try {
+      const r = await setGroupCreator(id, allowed);
+      setEmployee((e) => ({ ...e, can_create_chat_groups: r.data.can_create_chat_groups }));
+      showToast({
+        type: 'success',
+        message: allowed ? `${employee.full_name} can now create chat groups.` : `${employee.full_name} can no longer create chat groups.`,
+      });
+    } catch (err) {
+      showToast({ type: 'error', message: err.response?.data?.detail || 'Could not update group chat access.' });
+    } finally {
+      setSavingChat(false);
+    }
+  };
 
   useEffect(() => {
     load();
@@ -377,6 +401,31 @@ export default function EmployeeProfile() {
                 {ACCOUNT_STATUS_LABEL[employee.account_status] || employee.account_status}
               </span>
             </dd>
+            {(isChatModerator || employee.can_create_chat_groups) && (
+              <>
+                <dt>Group chats</dt>
+                <dd>
+                  {isChatModerator ? (
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: savingChat ? 'wait' : 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={!!employee.can_create_chat_groups}
+                        disabled={savingChat || employee.employment_status !== 'active'}
+                        onChange={(e) => toggleChatCreator(e.target.checked)}
+                      />
+                      Can create groups
+                    </label>
+                  ) : (
+                    <span><MessagesSquare size={14} style={{ verticalAlign: '-2px' }} /> Can create groups</span>
+                  )}
+                  {isChatModerator && (
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                      Admins can always create groups. This lets {employee.full_name.split(' ')[0]} do it too.
+                    </div>
+                  )}
+                </dd>
+              </>
+            )}
           </dl>
           <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
             {canManage && employee.account_status === 'invited' && (

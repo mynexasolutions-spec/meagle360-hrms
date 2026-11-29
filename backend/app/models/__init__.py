@@ -52,6 +52,7 @@ from app.models.geofence import OfficeLocation, EmployeeLocationRequest
 from app.models.face_profile import EmployeeFaceProfile
 from app.models.required_document import RequiredDocument, RequiredDocumentFile
 from app.models.policy import CompanyPolicy, CompanyPolicyAck, CompanyPolicyFile, CompanyPolicyVersion
+from app.models.chat import ChatConversation, ChatMember, ChatMention, ChatMessage
 
 __all__ = [
     "Base",

@@ -58,6 +58,7 @@ def seed():
                 "leave:read": True, "leave:write": True, "leave:approve": True,
                 "shifts:read": True, "shifts:write": True,
                 "settings:read": True, "settings:write": True,
+                "chat:create_group": True, "chat:moderate": True,
             },
         )
         manager_role = Role(
