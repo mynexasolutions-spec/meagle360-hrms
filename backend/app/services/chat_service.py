@@ -13,6 +13,12 @@ Org-level permissions (role JSON, default: Admin role only):
                       events, and can do everything a group admin can, plus
                       delete any group. Only members can post.
 
+Messages: the sender may edit a text message for EDIT_WINDOW and delete it
+for everyone for DELETE_WINDOW. Group admins and org moderators may delete
+anyone's text message at any time (moderation). Deletes are soft: the row and
+its text stay in the database, the API shows a "deleted" placeholder, and the
+old text of every edit or delete is written to the audit log.
+
 Members see messages from the moment they joined, not earlier history.
 Exited (non-active) employees are treated as gone: they are hidden from
 member lists and never count as the group's admin, so a group whose only
@@ -21,7 +27,7 @@ admin left the company gets its oldest active member promoted.
 
 import time
 from collections import defaultdict, deque
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from threading import Lock
 from uuid import UUID
 
@@ -37,6 +43,8 @@ from app.services.chat_hub import hub
 MAX_MESSAGE_LEN = 2000
 MAX_GROUP_MEMBERS = 256
 PAGE_SIZE_MAX = 100
+EDIT_WINDOW = timedelta(minutes=15)
+DELETE_WINDOW = timedelta(hours=1)
 
 # Per-employee send limit, per process.
 _RATE_WINDOW_S = 10
@@ -67,6 +75,11 @@ class ChatRateLimited(ChatError):
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _aware(dt: datetime) -> datetime:
+    """SQLite (tests) hands back naive datetimes; treat them as UTC."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 def _check_rate(employee_id: UUID) -> None:
@@ -246,18 +259,25 @@ class ChatService:
     # ── serialisers ───────────────────────────────────────
     @staticmethod
     def message_out(m: ChatMessage) -> dict:
+        deleted = m.deleted_at is not None
         return {
             "id": m.id,
             "group_id": m.conversation_id,
             "kind": m.kind,
-            "body": m.body,
+            # A deleted message's text never leaves the server (it stays in the DB).
+            "body": "" if deleted else m.body,
             "created_at": m.created_at,
+            "edited_at": None if deleted else m.edited_at,
+            "deleted": deleted,
+            # Removed by a group/org admin rather than by the sender.
+            "deleted_by_admin": deleted and m.deleted_by_employee_id != m.sender_employee_id,
             "sender_id": m.sender_employee_id,
             "sender_name": m.sender.full_name if m.sender else None,
             "sender_photo_url": m.sender.photo_url if m.sender else None,
-            "mentions": [{"id": x.employee_id, "name": x.employee.full_name if x.employee else None}
-                         for x in m.mentions],
-            "mentions_everyone": bool(m.mentions_everyone),
+            "mentions": [] if deleted else [
+                {"id": x.employee_id, "name": x.employee.full_name if x.employee else None}
+                for x in m.mentions],
+            "mentions_everyone": bool(m.mentions_everyone) and not deleted,
         }
 
     def _publish_message(self, msg: ChatMessage, extra_ids=()) -> None:
@@ -315,6 +335,7 @@ class ChatService:
                                               ChatMember.employee_id == self.me))
                        .filter(ChatMessage.conversation_id.in_(conv_ids),
                                ChatMessage.kind == "text",
+                               ChatMessage.deleted_at.is_(None),
                                or_(ChatMessage.sender_employee_id.is_(None),
                                    ChatMessage.sender_employee_id != self.me),
                                ChatMessage.created_at > func.coalesce(ChatMember.last_read_at,
@@ -332,6 +353,7 @@ class ChatService:
                                                ChatMember.employee_id == self.me))
                         .filter(ChatMessage.conversation_id.in_(conv_ids),
                                 ChatMessage.kind == "text",
+                                ChatMessage.deleted_at.is_(None),
                                 or_(ChatMessage.sender_employee_id.is_(None),
                                     ChatMessage.sender_employee_id != self.me),
                                 ChatMessage.created_at > func.coalesce(ChatMember.last_read_at,
@@ -638,3 +660,83 @@ class ChatService:
         me = self._my_membership(conv_id)
         me.last_read_at = _now()
         self.db.commit()
+
+    # ── edit / delete ─────────────────────────────────────
+    def _message(self, conv_id: UUID, message_id: UUID) -> ChatMessage:
+        msg = (self.db.query(ChatMessage)
+               .filter(ChatMessage.id == message_id,
+                       ChatMessage.conversation_id == conv_id,
+                       ChatMessage.company_id == self.company_id).first())
+        if msg is None:
+            raise ChatNotFound("Message not found.")
+        return msg
+
+    def _publish_changed(self, msg: ChatMessage) -> None:
+        self.db.refresh(msg)
+        ids = set(self._member_ids(msg.conversation_id)) | set(self._moderator_ids())
+        hub.publish(ids, "message_updated", {"message": self.message_out(msg)})
+
+    def edit_message(self, conv_id: UUID, message_id: UUID, body: str,
+                     mention_ids: list[UUID] | None = None, mention_everyone: bool = False) -> dict:
+        """The sender fixes their own text message within EDIT_WINDOW.
+        Mentions are recomputed, but nobody is notified again."""
+        self._my_membership(conv_id)
+        msg = self._message(conv_id, message_id)
+        if msg.kind != "text" or msg.sender_employee_id != self.me:
+            raise ChatForbidden("You can only edit your own messages.")
+        if msg.deleted_at is not None:
+            raise ChatError("This message was deleted.")
+        if _now() - _aware(msg.created_at) > EDIT_WINDOW:
+            raise ChatForbidden(f"Messages can only be edited within {int(EDIT_WINDOW.total_seconds() // 60)} minutes of sending.")
+        body = (body or "").strip()
+        if not body:
+            raise ChatError("Message can't be empty.")
+        if len(body) > MAX_MESSAGE_LEN:
+            raise ChatError(f"Message can be at most {MAX_MESSAGE_LEN} characters.")
+        if body == msg.body:
+            return self.message_out(msg)
+
+        log_action(self.db, self.company_id, self.me, "chat_message_edited", "chat_message", msg.id,
+                   {"group_id": str(conv_id), "old_body": msg.body})
+        msg.body = body
+        msg.edited_at = _now()
+        msg.mentions_everyone = bool(mention_everyone)
+        others = {m.employee_id for m in self._active_members(conv_id)} - {self.me}
+        wanted = {i for i in (mention_ids or []) if i in others}
+        for x in list(msg.mentions):
+            if x.employee_id not in wanted:
+                msg.mentions.remove(x)
+        have = {x.employee_id for x in msg.mentions}
+        for emp_id in wanted - have:
+            msg.mentions.append(ChatMention(company_id=self.company_id, conversation_id=conv_id,
+                                            message_id=msg.id, employee_id=emp_id))
+        self.db.commit()
+        self._publish_changed(msg)
+        return self.message_out(msg)
+
+    def delete_message(self, conv_id: UUID, message_id: UUID) -> dict:
+        """Delete for everyone. The sender: within DELETE_WINDOW. Group admins
+        and org moderators: anyone's text message, any time."""
+        me = self._access(conv_id)
+        msg = self._message(conv_id, message_id)
+        if msg.kind != "text":
+            raise ChatForbidden("System messages can't be deleted.")
+        if msg.deleted_at is not None:
+            return self.message_out(msg)
+        own = msg.sender_employee_id == self.me
+        is_admin = self.is_moderator or (me is not None and me.role in ("owner", "admin"))
+        if not is_admin:
+            if not own:
+                raise ChatForbidden("You can only delete your own messages.")
+            if _now() - _aware(msg.created_at) > DELETE_WINDOW:
+                raise ChatForbidden("Messages can only be deleted within 1 hour of sending.")
+
+        log_action(self.db, self.company_id, self.me, "chat_message_deleted", "chat_message", msg.id,
+                   {"group_id": str(conv_id),
+                    "sender_id": str(msg.sender_employee_id) if msg.sender_employee_id else None,
+                    "old_body": msg.body, "by_admin": not own})
+        msg.deleted_at = _now()
+        msg.deleted_by_employee_id = self.me
+        self.db.commit()
+        self._publish_changed(msg)
+        return self.message_out(msg)

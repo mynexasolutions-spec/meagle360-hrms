@@ -1,12 +1,13 @@
 """Group chat routes — REST for every action, one WebSocket for live events.
 
 Messages are sent over REST (clear errors, same auth path as the rest of the
-app); the socket only pushes events: message, group_added,
+app); the socket only pushes events: message, message_updated, group_added,
 group_updated, group_removed.
 
 Socket protocol: connect to /api/chat/ws, then send {"type": "auth", "token": "<jwt>"}
 within 10 s (the token stays out of URLs and access logs). After "ready",
 send {"type": "ping"} about every 25 s; the server answers "pong".
+message_updated carries an edited or deleted message in full.
 """
 
 import asyncio
@@ -22,10 +23,12 @@ from app.database import SessionLocal, get_db
 from app.dependencies import _check_plan_not_expired, get_current_user
 from app.models.user_account import UserAccount
 from app.repositories.user_account_repo import UserAccountRepository
-from app.schemas.chat import GroupCreate, GroupCreatorUpdate, GroupUpdate, MembersAdd, MessageCreate, RoleUpdate
+from app.schemas.chat import GroupCreate, GroupCreatorUpdate, GroupUpdate, MembersAdd, MessageCreate, MessageEdit, RoleUpdate
 from app.services.auth_service import decode_token
 from app.services.chat_hub import hub
-from app.services.chat_service import PERM_CREATE_GROUP, PERM_MODERATE, ChatError, ChatService
+from app.services.chat_service import (
+    DELETE_WINDOW, EDIT_WINDOW, PERM_CREATE_GROUP, PERM_MODERATE, ChatError, ChatService,
+)
 
 router = APIRouter(prefix="/api/chat", tags=["Chat"])
 
@@ -63,7 +66,10 @@ def list_groups(chat: ChatService = Depends(get_chat)):
 @router.get("/me")
 def my_rights(chat: ChatService = Depends(get_chat)):
     """What the UI should offer: the New group button, the All groups view."""
-    return {"can_create_group": chat.can_create_groups(), "is_moderator": chat.is_moderator}
+    return {"can_create_group": chat.can_create_groups(), "is_moderator": chat.is_moderator,
+            # How long the sender may edit / delete their own message.
+            "edit_window_s": int(EDIT_WINDOW.total_seconds()),
+            "delete_window_s": int(DELETE_WINDOW.total_seconds())}
 
 
 @router.get("/group-creators")
@@ -147,6 +153,18 @@ def list_messages(
 @router.post("/groups/{group_id}/messages", status_code=201)
 def send_message(group_id: UUID, data: MessageCreate, chat: ChatService = Depends(get_chat)):
     return _run(chat.send, group_id, data.body, data.mention_ids, data.mention_everyone)
+
+
+@router.patch("/groups/{group_id}/messages/{message_id}")
+def edit_message(group_id: UUID, message_id: UUID, data: MessageEdit, chat: ChatService = Depends(get_chat)):
+    """The sender edits their own text message (time-limited)."""
+    return _run(chat.edit_message, group_id, message_id, data.body, data.mention_ids, data.mention_everyone)
+
+
+@router.delete("/groups/{group_id}/messages/{message_id}")
+def delete_message(group_id: UUID, message_id: UUID, chat: ChatService = Depends(get_chat)):
+    """Delete for everyone: own message (time-limited), or any message for group/org admins."""
+    return _run(chat.delete_message, group_id, message_id)
 
 
 @router.post("/groups/{group_id}/read", status_code=204)

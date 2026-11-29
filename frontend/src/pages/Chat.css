@@ -509,3 +509,67 @@
   .chat-max .chat-composer textarea { font-size: 1.0625rem; }
   .chat-max .chat-sidebar-search .input-field, .chat-max .chat-tabs button { font-size: 0.95rem; }
 }
+
+/* ── Message actions: menu, edited, deleted ── */
+.chat-bubble { position: relative; }
+/* Desktop: a chevron appears on hover. Phones: long-press the bubble instead. */
+.chat-msg-menu-btn {
+  position: absolute; top: 3px; right: 3px; width: 24px; height: 22px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: 6px; cursor: pointer; opacity: 0;
+  color: var(--chat-sub); background: linear-gradient(to left, #fff 65%, rgba(255, 255, 255, 0));
+  transition: opacity var(--transition-fast);
+}
+.chat-bubble-row.mine .chat-msg-menu-btn {
+  color: #fff; background: linear-gradient(to left, var(--chat-blue) 65%, rgba(37, 99, 235, 0));
+}
+.chat-bubble:hover .chat-msg-menu-btn, .chat-msg-menu-btn:focus-visible { opacity: 1; }
+@media (hover: none) {
+  .chat-msg-menu-btn { display: none; }
+  /* Long-press opens our menu, not the browser's text-selection callout. */
+  .chat-bubble { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
+
+.chat-msg-menu {
+  position: fixed; z-index: 300; min-width: 190px; padding: 4px;
+  background: #fff; border: 1px solid var(--chat-line); border-radius: var(--radius-md);
+  box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.3);
+  animation: fadeIn 0.12s ease;
+}
+.chat-msg-menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px;
+  border: none; background: none; border-radius: var(--radius-sm); cursor: pointer;
+  font: inherit; font-size: 0.9rem; color: var(--chat-ink); text-align: left;
+}
+.chat-msg-menu button:hover { background: var(--chat-blue-soft); }
+.chat-msg-menu button svg { color: var(--chat-sub); }
+.chat-msg-menu button.danger, .chat-msg-menu button.danger svg { color: var(--accent-rose); }
+.chat-msg-menu button.danger:hover { background: #fff1f2; }
+
+.chat-edited { font-style: italic; margin-right: 5px; }
+
+.chat-bubble-row.deleted .chat-bubble,
+.chat-bubble-row.mine.deleted .chat-bubble {
+  background: #fff; border: 1px dashed #cbd5e1; box-shadow: none;
+}
+.chat-deleted-text {
+  display: inline-flex !important; align-items: center; gap: 6px;
+  font-style: italic; color: var(--chat-faint) !important;
+}
+.chat-bubble-row.mine.deleted .chat-time { color: var(--chat-faint); }
+
+/* The message being edited gets a soft outline. */
+.chat-bubble-row.editing .chat-bubble { outline: 2px solid var(--chat-blue-line); outline-offset: 2px; }
+
+.chat-editing-bar {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px 6px;
+  background: #fff; border-top: 1px solid var(--chat-line); color: var(--chat-blue);
+}
+.chat-editing-bar + .chat-composer { border-top: none; padding-top: 4px; }
+.chat-editing-text {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  border-left: 3px solid var(--chat-blue); padding-left: 10px;
+}
+.chat-editing-text strong { font-size: 0.78rem; color: var(--chat-blue); }
+.chat-editing-text small { color: var(--chat-sub); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-editing-bar .btn-icon { color: var(--chat-sub); display: inline-flex; }

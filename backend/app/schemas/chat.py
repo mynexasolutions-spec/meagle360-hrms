@@ -32,5 +32,11 @@ class MessageCreate(BaseModel):
     mention_everyone: bool = False
 
 
+class MessageEdit(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+    mention_ids: list[UUID] = Field(default_factory=list, max_length=256)
+    mention_everyone: bool = False
+
+
 class GroupCreatorUpdate(BaseModel):
     allowed: bool

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, AtSign, Check, Crown, Eye, Info, LogOut, Maximize2, MessagesSquare, Minimize2, Plus, Search, Send, Settings, Shield,
-  Trash2, UserMinus, UserPlus, X,
+  ArrowLeft, AtSign, Ban, Check, ChevronDown, Copy, Crown, Eye, Info, LogOut, Maximize2, MessagesSquare, Minimize2,
+  Pencil, Plus, Search, Send, Settings, Shield, Trash2, UserMinus, UserPlus, X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePopup } from '../context/PopupContext';
 import Modal from '../components/Modal';
 import { findColleagues } from '../api/employees';
 import {
-  addMembers, createGroup, deleteGroup, getChatRights, getGroup, getMessages,
+  addMembers, createGroup, deleteGroup, deleteMessage, editMessage, getChatRights, getGroup, getMessages,
   leaveGroup, listAllGroups, listGroupCreators, listGroups, setGroupCreator, markRead, removeMember, sendMessage, setMemberRole, updateGroup,
 } from '../api/chat';
 import { CHAT_CHANGED, subscribeChat } from '../utils/chatSocket';
@@ -453,8 +453,12 @@ function ChatSettingsModal({ onClose }) {
 
 export default function Chat() {
   const { user } = useAuth();
-  const { showToast } = usePopup();
+  const { showToast, showConfirm } = usePopup();
   const myId = user?.employee_id;
+
+  // Message actions: open menu ({ id, top, left|right }) and the message being edited.
+  const [msgMenu, setMsgMenu] = useState(null);
+  const [editing, setEditing] = useState(null);
 
   const [groups, setGroups] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -473,7 +477,9 @@ export default function Chat() {
   const [showNew, setShowNew] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [rights, setRights] = useState({ can_create_group: false, is_moderator: false });
+  const [rights, setRights] = useState({
+    can_create_group: false, is_moderator: false, edit_window_s: 900, delete_window_s: 3600,
+  });
   const [view, setView] = useState('mine'); // 'mine' | 'all' (org admins)
   const [allGroups, setAllGroups] = useState(null);
   const isPhone = useIsPhone();
@@ -522,12 +528,22 @@ export default function Chat() {
     setGroups((gs) => gs && gs.map((g) => (g.id === id ? { ...g, unread_count: 0, unread_mentions: 0 } : g)));
   }, []);
 
+  /** An edited or deleted message: swap it in wherever it shows. */
+  const applyUpdated = useCallback((m) => {
+    setMessages((ms) => ms.map((x) => (x.id === m.id ? m : x)));
+    const patch = (gs) => gs && gs.map((g) => (g.last_message?.id === m.id ? { ...g, last_message: m } : g));
+    setGroups(patch);
+    setAllGroups(patch);
+  }, []);
+
   const openGroup = useCallback((id) => {
     setActiveId(id);
     setDetail(null);
     setMessages([]);
     setHasMore(false);
     setDraft('');
+    setEditing(null);
+    setMsgMenu(null);
     if (!id) return;
     stickToBottom.current = true;
     setLoadingMsgs(true);
@@ -589,6 +605,10 @@ export default function Chat() {
         });
         break;
       }
+      case 'message_updated':
+        applyUpdated(ev.message);
+        if (ev.message.deleted) setEditing((e) => (e?.id === ev.message.id ? null : e));
+        break;
       case 'rights_changed':
         getChatRights().then((r) => { moderatorRef.current = r.data.is_moderator; setRights(r.data); }).catch(() => {});
         break;
@@ -615,7 +635,7 @@ export default function Chat() {
         break;
       default:
     }
-  }), [loadGroups, loadAllGroups, loadDetail, read, myId, showToast]);
+  }), [loadGroups, loadAllGroups, loadDetail, read, applyUpdated, myId, showToast]);
 
   // Keep the view pinned to the newest message unless the user scrolled up.
   useEffect(() => {
@@ -655,6 +675,22 @@ export default function Chat() {
     if (!body || sending || !activeId) return;
     const id = activeId;
     setSending(true);
+    if (editing) {
+      try {
+        if (body !== editing.body) {
+          const r = await editMessage(id, editing.id, body, mentionsIn(body, detail?.members, myId));
+          applyUpdated(r.data);
+        }
+        setEditing(null);
+        setDraft('');
+        setMention(null);
+      } catch (err) {
+        showToast({ type: 'error', message: errText(err, 'Message not edited.') });
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
     stickToBottom.current = true;
     try {
       const r = await sendMessage(id, body, mentionsIn(body, detail?.members, myId));
@@ -670,6 +706,107 @@ export default function Chat() {
       showToast({ type: 'error', message: errText(err, 'Message not sent.') });
     } finally {
       setSending(false);
+    }
+  };
+
+  // ── Message actions: copy, edit, delete for everyone ──
+  // The server enforces the same rules; these only decide what the menu offers.
+  const ageS = (m) => (Date.now() - new Date(m.created_at).getTime()) / 1000;
+  const canEdit = (m) => m.kind === 'text' && !m.deleted && m.sender_id === myId && !!detail?.is_member
+    && ageS(m) < rights.edit_window_s;
+  const canDelete = (m) => m.kind === 'text' && !m.deleted && (
+    !!detail?.can_manage || (m.sender_id === myId && !!detail?.is_member && ageS(m) < rights.delete_window_s));
+
+  const openMsgMenu = (m, el) => {
+    const r = el.getBoundingClientRect();
+    const mine = m.sender_id === myId;
+    const MENU_H = 140;
+    const below = r.bottom + 6 + MENU_H < window.innerHeight;
+    setMsgMenu({
+      id: m.id,
+      top: below ? r.bottom + 6 : Math.max(8, r.top - 6 - MENU_H),
+      ...(mine ? { right: Math.max(8, window.innerWidth - r.right) } : { left: Math.max(8, r.left) }),
+    });
+  };
+
+  // Phones: long-press a bubble to open its menu.
+  const pressTimer = useRef(null);
+  const pressProps = (m) => ({
+    onContextMenu: (e) => { e.preventDefault(); openMsgMenu(m, e.currentTarget); },
+    onPointerDown: (e) => {
+      if (e.pointerType !== 'touch') return;
+      const el = e.currentTarget;
+      clearTimeout(pressTimer.current);
+      pressTimer.current = setTimeout(() => openMsgMenu(m, el), 450);
+    },
+    onPointerUp: () => clearTimeout(pressTimer.current),
+    onPointerMove: () => clearTimeout(pressTimer.current),
+    onPointerCancel: () => clearTimeout(pressTimer.current),
+  });
+
+  // Close the menu on any outside tap, scroll, resize or Esc.
+  useEffect(() => {
+    if (!msgMenu) return undefined;
+    const close = (e) => { if (!e.target?.closest?.('.chat-msg-menu')) setMsgMenu(null); };
+    const onKey = (e) => { if (e.key === 'Escape') setMsgMenu(null); };
+    const shut = () => setMsgMenu(null);
+    const list = listRef.current;
+    document.addEventListener('pointerdown', close, true);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', shut);
+    list?.addEventListener('scroll', shut, { passive: true });
+    return () => {
+      document.removeEventListener('pointerdown', close, true);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', shut);
+      list?.removeEventListener('scroll', shut);
+    };
+  }, [msgMenu]);
+
+  const copyMessage = async (m) => {
+    setMsgMenu(null);
+    try {
+      await navigator.clipboard.writeText(m.body);
+      showToast({ type: 'success', message: 'Copied.' });
+    } catch {
+      showToast({ type: 'error', message: 'Could not copy.' });
+    }
+  };
+
+  const startEdit = (m) => {
+    setMsgMenu(null);
+    setEditing(m);
+    setDraft(m.body);
+    setMention(null);
+    requestAnimationFrame(() => {
+      const el = composerRef.current;
+      if (el) { el.focus(); el.setSelectionRange(m.body.length, m.body.length); }
+    });
+  };
+
+  const cancelEdit = () => {
+    setEditing(null);
+    setDraft('');
+    setMention(null);
+  };
+
+  const removeMessage = async (m) => {
+    setMsgMenu(null);
+    const someoneElse = m.sender_id !== myId;
+    const ok = await showConfirm({
+      title: someoneElse ? `Remove ${m.sender_name || 'this'}'s message?` : 'Delete message?',
+      message: someoneElse
+        ? 'It is removed for everyone in the group and marked as removed by an admin.'
+        : 'It is deleted for everyone in the group.',
+      confirmText: someoneElse ? 'Remove' : 'Delete',
+    });
+    if (!ok) return;
+    try {
+      const r = await deleteMessage(activeId, m.id);
+      applyUpdated(r.data);
+      if (editing?.id === m.id) cancelEdit();
+    } catch (err) {
+      showToast({ type: 'error', message: errText(err, 'Message not deleted.') });
     }
   };
 
@@ -713,8 +850,8 @@ export default function Chat() {
     });
   };
 
-  // Esc leaves full screen, unless a dialog is open (it closes that instead).
-  const dialogOpen = showInfo || showNew || showSettings;
+  // Esc leaves full screen, unless a dialog, message menu or edit is open (it closes that instead).
+  const dialogOpen = showInfo || showNew || showSettings || !!msgMenu || !!editing;
   useEffect(() => {
     if (!maximized || isPhone || dialogOpen) return undefined;
     const onKey = (e) => {
@@ -792,9 +929,11 @@ export default function Chat() {
             {listSource && listSource.length > 0 && shownGroups.length === 0 && <div className="chat-empty-small">No group matches “{filter}”.</div>}
             {shownGroups.map((g) => {
               const last = g.last_message;
-              const preview = last
-                ? (last.kind === 'system' ? last.body : `${last.sender_id === myId ? 'You' : (last.sender_name || 'Someone')}: ${last.body}`)
-                : 'No messages yet';
+              const who = last && (last.sender_id === myId ? 'You' : (last.sender_name || 'Someone'));
+              const preview = !last ? 'No messages yet'
+                : last.kind === 'system' ? last.body
+                  : last.deleted ? `${who}: message deleted`
+                    : `${who}: ${last.body}`;
               return (
                 <button type="button" key={g.id} className={`chat-list-item${g.id === activeId ? ' active' : ''}`} onClick={() => openGroup(g.id)}>
                   <Avatar group name={g.name} size={42} />
@@ -865,13 +1004,29 @@ export default function Chat() {
                       {m.kind === 'system' ? (
                         <div className="chat-system"><span>{m.body}</span></div>
                       ) : (
-                        <div className={`chat-bubble-row${mine ? ' mine' : ''}${grouped ? ' grouped' : ''}${mentionsMe(m, myId) ? ' mentions-me' : ''}`}>
+                        <div className={`chat-bubble-row${mine ? ' mine' : ''}${grouped ? ' grouped' : ''}${mentionsMe(m, myId) ? ' mentions-me' : ''}${m.deleted ? ' deleted' : ''}${editing?.id === m.id ? ' editing' : ''}`}>
                           {!mine && <span className="chat-bubble-avatar">{!grouped && <Avatar name={m.sender_name} photo={m.sender_photo_url} size={30} />}</span>}
-                          <div className="chat-bubble">
+                          <div className="chat-bubble" {...(m.deleted ? {} : pressProps(m))}>
                             {!mine && !grouped && <div className="chat-sender">{m.sender_name || 'Former member'}</div>}
-                            {/* Plain text only: React escapes it, so nothing in a message renders as HTML. */}
-                            <div className="chat-body"><MessageBody m={m} myId={myId} /></div>
-                            <div className="chat-time">{new Date(m.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</div>
+                            {m.deleted ? (
+                              <div className="chat-body chat-deleted-text">
+                                <Ban size={13} />
+                                {m.deleted_by_admin ? 'Removed by an admin' : mine ? 'You deleted this message' : 'This message was deleted'}
+                              </div>
+                            ) : (
+                              /* Plain text only: React escapes it, so nothing in a message renders as HTML. */
+                              <div className="chat-body"><MessageBody m={m} myId={myId} /></div>
+                            )}
+                            <div className="chat-time">
+                              {m.edited_at && <span className="chat-edited">edited</span>}
+                              {new Date(m.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
+                            </div>
+                            {!m.deleted && (
+                              <button type="button" className="chat-msg-menu-btn" aria-label="Message options" aria-haspopup="menu"
+                                onClick={(e) => { e.stopPropagation(); openMsgMenu(m, e.currentTarget.closest('.chat-bubble')); }}>
+                                <ChevronDown size={16} />
+                              </button>
+                            )}
                           </div>
                         </div>
                       )}
@@ -880,9 +1035,33 @@ export default function Chat() {
                 })}
               </div>
 
+              {msgMenu && (() => {
+                const m = messages.find((x) => x.id === msgMenu.id);
+                if (!m || m.deleted) return null;
+                return (
+                  <div className="chat-msg-menu" role="menu" style={{ top: msgMenu.top, left: msgMenu.left, right: msgMenu.right }}>
+                    <button type="button" role="menuitem" onClick={() => copyMessage(m)}><Copy size={15} /> Copy</button>
+                    {canEdit(m) && <button type="button" role="menuitem" onClick={() => startEdit(m)}><Pencil size={15} /> Edit</button>}
+                    {canDelete(m) && (
+                      <button type="button" role="menuitem" className="danger" onClick={() => removeMessage(m)}>
+                        <Trash2 size={15} /> {m.sender_id === myId ? 'Delete for everyone' : 'Remove message'}
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+
               {readOnly ? (
                 <div className="chat-readonly"><Eye size={15} /> You're viewing as an org admin. Only members can send messages.</div>
               ) : (
+              <>
+              {editing && (
+                <div className="chat-editing-bar">
+                  <Pencil size={15} />
+                  <span className="chat-editing-text"><strong>Editing message</strong><small>{editing.body}</small></span>
+                  <button type="button" className="btn-icon btn-ghost" aria-label="Cancel editing" title="Cancel (Esc)" onClick={cancelEdit}><X size={16} /></button>
+                </div>
+              )}
               <form className="chat-composer" onSubmit={send}>
                 {mention && mentionOptions.length > 0 && (
                   <div className="chat-mention-menu" role="listbox" aria-label="Mention someone">
@@ -921,14 +1100,16 @@ export default function Chat() {
                       if ((e.key === 'Enter' || e.key === 'Tab') && !e.nativeEvent.isComposing) { e.preventDefault(); chooseMention(mentionOptions[mentionIndex]); return; }
                       if (e.key === 'Escape') { e.preventDefault(); setMention(null); return; }
                     }
+                    if (e.key === 'Escape' && editing) { e.preventDefault(); cancelEdit(); return; }
                     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
                   }}
                 />
                 {draft.length > MAX_LEN - 200 && <span className="chat-count">{MAX_LEN - draft.length}</span>}
-                <button type="submit" className="btn btn-primary chat-send" disabled={!draft.trim() || sending} aria-label="Send">
-                  <Send size={17} />
+                <button type="submit" className="btn btn-primary chat-send" disabled={!draft.trim() || sending} aria-label={editing ? 'Save edit' : 'Send'}>
+                  {editing ? <Check size={18} /> : <Send size={17} />}
                 </button>
               </form>
+              </>
               )}
             </>
           )}

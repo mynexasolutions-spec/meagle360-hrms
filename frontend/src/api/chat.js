@@ -22,7 +22,12 @@ export const getMessages = (id, { before, limit = 50 } = {}) =>
 /** mentions: { mention_ids: [employeeId], mention_everyone: bool } */
 export const sendMessage = (id, body, mentions = {}) =>
   client.post(`/chat/groups/${id}/messages`, { body, ...mentions });
-export const markRead = (id) => client.post(`/chat/groups/${id}/read`);
+/** The sender edits their own message (time-limited). Same mentions shape as sendMessage. */
+export const editMessage = (id, messageId, body, mentions = {}) =>
+  client.patch(`/chat/groups/${id}/messages/${messageId}`, { body, ...mentions });
+/** Delete for everyone: own message (time-limited), or any message for group/org admins. */
+export const deleteMessage = (id, messageId) => client.delete(`/chat/groups/${id}/messages/${messageId}`);
+export const markRead =(id) => client.post(`/chat/groups/${id}/read`);
 
 /** Sidebar badge: unread messages, in the shape Sidebar expects. */
 export const getChatBadgeCount = () =>

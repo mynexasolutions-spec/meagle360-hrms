@@ -91,8 +91,16 @@ class ChatMessage(Base):
     mentions_everyone: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # Edited by the sender (body replaced; the earlier text goes to the audit log).
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Soft delete: the row and its body stay for HR records, but the API shows
+    # "This message was deleted" in its place to everyone.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_by_employee_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("employee.id", ondelete="SET NULL"), nullable=True
+    )
 
-    sender = relationship("Employee")
+    sender = relationship("Employee", foreign_keys=[sender_employee_id])
     mentions = relationship("ChatMention", cascade="all, delete-orphan", lazy="selectin")
 
 

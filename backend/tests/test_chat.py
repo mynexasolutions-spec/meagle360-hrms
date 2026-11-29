@@ -268,8 +268,8 @@ def test_mentioning_someone_twice_counts_once(env):
 # ── Org-level rights ──────────────────────────────────────
 def test_only_permitted_roles_create_groups(env):
     assert env.bilal.post(f"{URL}/groups", json={"name": "Nope"}).status_code == 403
-    assert env.bilal.get(f"{URL}/me").json() == {"can_create_group": False, "is_moderator": False}
-    assert env.mona.get(f"{URL}/me").json() == {"can_create_group": True, "is_moderator": True}
+    assert env.bilal.get(f"{URL}/me").json() == {"can_create_group": False, "is_moderator": False, "edit_window_s": 900, "delete_window_s": 3600}
+    assert env.mona.get(f"{URL}/me").json() == {"can_create_group": True, "is_moderator": True, "edit_window_s": 900, "delete_window_s": 3600}
     assert env.bilal.get(f"{URL}/all-groups").status_code == 403
 
 
@@ -398,3 +398,110 @@ def test_moderator_socket_gets_messages_of_groups_she_is_not_in(env, monkeypatch
         event = ws.receive_json()
         assert event["type"] == "message" and event["message"]["body"] == "seen by mod"
     assert chat_routes.hub.moderators(env.company) == []  # cleaned up on disconnect
+
+
+# ── Edit / delete for everyone ────────────────────────────
+def post(env, client, gid, body):
+    res = client.post(f"{URL}/groups/{gid}/messages", json={"body": body})
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+def age_message(env, mid, **delta):
+    """Pretend a message was sent this long ago."""
+    from datetime import timedelta
+    from app.models.chat import ChatMessage
+    msg = env.db.get(ChatMessage, uuid.UUID(mid))
+    msg.created_at = msg.created_at - timedelta(**delta)
+    env.db.commit()
+
+
+def test_sender_deletes_for_everyone_but_text_stays_for_hr(env):
+    from app.models.chat import ChatMessage
+    gid = make_group(env)["id"]
+    m = post(env, env.bilal, gid, "oops, salary is 12L")
+
+    res = env.bilal.delete(f"{URL}/groups/{gid}/messages/{m['id']}")
+    assert res.status_code == 200, res.text
+    out = res.json()
+    assert out["deleted"] and out["body"] == "" and not out["deleted_by_admin"]
+
+    seen = env.asha.get(f"{URL}/groups/{gid}/messages").json()["messages"][-1]
+    assert seen["deleted"] and seen["body"] == ""
+    # Soft delete: the row keeps the text, and the audit log records it.
+    assert env.db.get(ChatMessage, uuid.UUID(m["id"])).body == "oops, salary is 12L"
+    log = env.db.query(AuditLog).filter(AuditLog.action == "chat_message_deleted").one()
+    assert log.details["old_body"] == "oops, salary is 12L"
+
+
+def test_only_sender_or_admins_can_delete(env):
+    gid = make_group(env, members=("bilal", "chen"))["id"]
+    m = post(env, env.bilal, gid, "hello")
+    assert env.chen.delete(f"{URL}/groups/{gid}/messages/{m['id']}").status_code == 403
+    # Asha owns the group: moderation, shown as removed by an admin.
+    res = env.asha.delete(f"{URL}/groups/{gid}/messages/{m['id']}")
+    assert res.status_code == 200 and res.json()["deleted_by_admin"]
+
+
+def test_delete_window_for_sender_but_not_for_moderator(env):
+    gid = make_group(env)["id"]
+    m = post(env, env.bilal, gid, "old news")
+    age_message(env, m["id"], hours=2)
+    assert env.bilal.delete(f"{URL}/groups/{gid}/messages/{m['id']}").status_code == 403
+    # Mona is an org moderator, not a member.
+    assert env.mona.delete(f"{URL}/groups/{gid}/messages/{m['id']}").status_code == 200
+
+
+def test_system_messages_cannot_be_deleted(env):
+    gid = make_group(env)["id"]
+    system = env.asha.get(f"{URL}/groups/{gid}/messages").json()["messages"][0]
+    assert system["kind"] == "system"
+    assert env.asha.delete(f"{URL}/groups/{gid}/messages/{system['id']}").status_code == 403
+
+
+def test_deleted_message_no_longer_counts_as_unread(env):
+    gid = make_group(env)["id"]
+    m = post(env, env.asha, gid, "ping")
+    assert env.bilal.get(f"{URL}/summary").json() == {"unread_messages": 1}
+    env.asha.delete(f"{URL}/groups/{gid}/messages/{m['id']}")
+    assert env.bilal.get(f"{URL}/summary").json() == {"unread_messages": 0}
+
+
+def test_sender_edits_within_window(env):
+    gid = make_group(env, members=("bilal", "chen"))["id"]
+    m = post(env, env.bilal, gid, "meeting at 3")
+
+    res = env.bilal.patch(f"{URL}/groups/{gid}/messages/{m['id']}",
+                          json={"body": "meeting at 4 @Chen", "mention_ids": [str(env.ids["chen"])]})
+    assert res.status_code == 200, res.text
+    out = res.json()
+    assert out["body"] == "meeting at 4 @Chen" and out["edited_at"]
+    assert [x["id"] for x in out["mentions"]] == [str(env.ids["chen"])]
+    log = env.db.query(AuditLog).filter(AuditLog.action == "chat_message_edited").one()
+    assert log.details["old_body"] == "meeting at 3"
+
+    # Not someone else's message, and not after the window.
+    assert env.chen.patch(f"{URL}/groups/{gid}/messages/{m['id']}", json={"body": "x"}).status_code == 403
+    age_message(env, m["id"], minutes=20)
+    assert env.bilal.patch(f"{URL}/groups/{gid}/messages/{m['id']}", json={"body": "y"}).status_code == 403
+
+
+def test_deleted_message_cannot_be_edited(env):
+    gid = make_group(env)["id"]
+    m = post(env, env.bilal, gid, "hi")
+    env.bilal.delete(f"{URL}/groups/{gid}/messages/{m['id']}")
+    assert env.bilal.patch(f"{URL}/groups/{gid}/messages/{m['id']}", json={"body": "hey"}).status_code == 400
+
+
+def test_delete_is_pushed_live(env, monkeypatch):
+    monkeypatch.setattr(chat_routes, "_resolve_employee",
+                        lambda token, expected=None: (env.ids["bilal"], env.company, False))
+    gid = make_group(env)["id"]
+    m = post(env, env.asha, gid, "to be removed")
+    with env.bilal.websocket_connect(f"{URL}/ws") as ws:
+        ws.send_json({"type": "auth", "token": "x"})
+        assert ws.receive_json() == {"type": "ready"}
+        env.asha.delete(f"{URL}/groups/{gid}/messages/{m['id']}")
+        event = ws.receive_json()
+        assert event["type"] == "message_updated" and event["message"]["deleted"]
+        assert event["message"]["body"] == ""
