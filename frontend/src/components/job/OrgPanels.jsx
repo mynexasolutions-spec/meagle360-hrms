@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { ChevronDown, ChevronRight, Crown, MoreVertical, UserRoundX } from 'lucide-react';
+import { ChevronDown, ChevronRight, Crown, MoreVertical, UserRoundX, Users } from 'lucide-react';
 import PopMenu from './PopMenu';
 import ScrollPane from './ScrollPane';
 import { VacancyCard } from './VacancyCard';
@@ -206,7 +206,7 @@ export function OrgTree({ roots, loose, vacanciesBy, looseVacancies, ctx }) {
   );
 }
 
-export function DepartmentColumn({ id, name, people, vacancies, ctx }) {
+export function DepartmentColumn({ id, name, people, vacancies, teams = 0, ctx }) {
   const drop = useDroppable({ id: `dept:${id}`, disabled: !id });
   const open = ctx.openDepts.has(id);
   const isHead = (p) => !!ctx.headDept.get(p.id)?.has(id);
@@ -222,7 +222,17 @@ export function DepartmentColumn({ id, name, people, vacancies, ctx }) {
       ref={drop.setNodeRef} style={{ '--accent': accentFor(name) }}
       className={`oe-column${total === 0 ? ' oe-column-empty' : ''}${dropClass(ctx, { id: `dept:${id}`, isOver: drop.isOver })}`}
     >
-      <h4><span>{name}</span><span className="oe-count">{people.length}</span></h4>
+      <h4>
+        <span>{name}</span>
+        <span className="oe-h4-end">
+          {id && teams > 0 && (
+            <button type="button" className="oe-teams-btn" onClick={() => ctx.showTeams(id)} title={`See the teams in ${name}`}>
+              <Users size={13} /> Teams <b>{teams}</b>
+            </button>
+          )}
+          <span className="oe-count">{people.length}</span>
+        </span>
+      </h4>
       {shown.map((p) => (
         <PersonCard
           key={p.id} person={p} ctx={ctx} zone="dept" locked={isHead(p)}
@@ -240,6 +250,51 @@ export function DepartmentColumn({ id, name, people, vacancies, ctx }) {
       {id && total < SHOWN && <div className="oe-empty">Drop people here</div>}
       {(hidden > 0 || (open && total > SHOWN)) && (
         <button type="button" className="oe-expand" aria-expanded={open} onClick={() => ctx.toggleDept(id)}>
+          {open ? 'Show less' : `+ ${hidden} more`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// One team inside a department: a lead and the people in this department who report to them.
+// Dropping someone here makes them report to the lead. Without a lead, dropping removes the manager.
+export function TeamColumn({ openKey, lead, members, outside, ctx }) {
+  const target = lead ? lead.id : NO_MANAGER;
+  const drop = useDroppable({ id: `teamcol:${target}` });
+  const open = ctx.openDepts.has(openKey);
+  const sorted = [...members].sort(bySeniority(ctx.roles));
+  const shown = sorted.filter((p, i) => open || i < SHOWN || ctx.draft[p.id] || ctx.matchId === p.id);
+  const hidden = sorted.length - shown.length;
+  const title = lead ? `${lead.full_name.split(' ')[0]}'s team` : 'No manager';
+  const role = lead && ctx.roles.get(lead.id);
+  const leadSub = lead && [lead.designation_name, outside && ctx.deptNames.get(lead.department_id)].filter(Boolean).join(' · ');
+
+  return (
+    <div
+      ref={drop.setNodeRef} style={{ '--accent': accentFor(lead ? lead.full_name : title) }}
+      className={`oe-column${dropClass(ctx, { id: target, isOver: drop.isOver })}`}
+    >
+      <h4><span>{title}</span><span className="oe-count">{members.length}</span></h4>
+      {lead ? (
+        <div className="oe-team-lead" title={leadSub}>
+          <Avatar person={lead} role={role} />
+          <div className="oe-text">
+            <div className="oe-line">
+              <span className="oe-name">{lead.full_name}</span>
+              {ctx.headDept.has(lead.id) && <Crown size={13} className="oe-crown" aria-label="Department head" />}
+              <RoleBadge role={role} />
+            </div>
+            {leadSub && <div className="oe-sub">{leadSub}</div>}
+          </div>
+        </div>
+      ) : <div className="oe-hint oe-team-note">Report to nobody. Drop here to remove a manager.</div>}
+      {shown.map((p) => (
+        <PersonCard key={p.id} person={p} ctx={ctx} zone="tm" actions={teamActions(p, ctx)} />
+      ))}
+      {members.length < SHOWN && <div className="oe-empty">Drop people here</div>}
+      {(hidden > 0 || (open && members.length > SHOWN)) && (
+        <button type="button" className="oe-expand" aria-expanded={open} onClick={() => ctx.toggleDept(openKey)}>
           {open ? 'Show less' : `+ ${hidden} more`}
         </button>
       )}

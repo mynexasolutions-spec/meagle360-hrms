@@ -172,3 +172,13 @@ button.oe-chevron:hover { background: #e2e8f0; }
   .oe-picklist { max-height: 34vh; }
   .oe-pick { min-height: 48px; }
 }
+
+/* Teams of one department */
+.oe-h4-end { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.oe-teams-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid #cbd5e1; border-radius: 99px; background: #fff; font: inherit; font-size: 0.75rem; font-weight: 700; color: #2563eb; cursor: pointer; }
+.oe-teams-btn:hover { background: #eff6ff; border-color: #93c5fd; }
+.oe-teams-btn b { color: #334155; }
+.oe-teams { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.oe-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 0.875rem; color: #334155; }
+.oe-team-lead { display: flex; gap: 8px; align-items: center; margin: 0 2px 8px; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1.5px dashed #c7d2fe; }
+.oe-team-note { margin: 0 4px 8px; }

@@ -3,14 +3,14 @@ import { createPortal } from 'react-dom';
 import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useSensor, useSensors,
 } from '@dnd-kit/core';
-import { Search, SlidersHorizontal, Undo2, UserPlus, X } from 'lucide-react';
+import { ArrowLeft, Search, SlidersHorizontal, Undo2, UserPlus, X } from 'lucide-react';
 import Modal from '../Modal';
 import { getOrganization, publishOrganization, updateDepartment } from '../../api/employees';
 import { useAuth } from '../../context/AuthContext';
 import { usePopup } from '../../context/PopupContext';
 import errorText from '../../utils/errorText';
 import OrgHealth from './OrgHealth';
-import { Avatar, DepartmentColumn, OrgTree } from './OrgPanels';
+import { Avatar, DepartmentColumn, OrgTree, TeamColumn } from './OrgPanels';
 import PopMenu from './PopMenu';
 import ScrollPane from './ScrollPane';
 import { ManageVacancyModal, NewVacancyModal } from './VacancyCard';
@@ -184,6 +184,7 @@ export default function OrgEditor({ onClose }) {
   const [saved, setDraft] = useState(() => readSaved(storageKey));
   const [history, setHistory] = useState([]);
   const [view, setView] = useState('board');
+  const [teamsOf, setTeamsOf] = useState(null); // a department id: show its teams instead of all departments
   const [withTeam, setWithTeam] = useState(true);
   const [openDepts, setOpenDepts] = useState(new Set());
   const [treeOpen, setTreeOpen] = useState(null); // null: the default, two levels open
@@ -444,6 +445,7 @@ export default function OrgEditor({ onClose }) {
     busy, setHead, openVacancy: setVacancy,
     draft, activeId, canDrop, reports, deptNames, headDept,
     openMove: setMoving,
+    showTeams: setTeamsOf,
     openTeam: (id, mode) => setTeamEdit({ id, mode }),
     matchId, roles, people,
     isOpen: (id) => openSet.has(id) || revealed.has(id),
@@ -463,13 +465,32 @@ export default function OrgEditor({ onClose }) {
   const columns = [
     ...data.departments.map((d) => ({ id: d.id, name: d.name, people: people.filter((p) => p.department_id === d.id), vacancies: data.vacancies.filter((v) => v.department_id === d.id) })),
     { id: null, name: 'No department', people: people.filter((p) => !deptNames.has(p.department_id)), vacancies: data.vacancies.filter((v) => !deptNames.has(v.department_id)) },
-  ].filter((c) => c.id || c.people.length || c.vacancies.length);
+  ].filter((c) => c.id || c.people.length || c.vacancies.length)
+    .map((c) => ({ ...c, teams: new Set(c.people.filter((p) => map.has(p.manager_id)).map((p) => p.manager_id)).size }));
+
+  // Teams of one department: everyone with a manager is grouped under that manager, wherever the manager sits.
+  const teamDept = teamsOf && data.departments.find((d) => d.id === teamsOf);
+  const teamColumns = [];
+  if (teamDept) {
+    const inDept = people.filter((p) => p.department_id === teamDept.id);
+    const byLead = new Map();
+    for (const p of inDept) {
+      if (map.has(p.manager_id)) byLead.set(p.manager_id, [...(byLead.get(p.manager_id) || []), p]);
+    }
+    const isHead = (p) => p.id === teamDept.head_id;
+    [...byLead.keys()].map((id) => map.get(id)).sort(bySeniority(roles, isHead)).forEach((lead) => teamColumns.push({
+      openKey: `team:${lead.id}`, lead, members: byLead.get(lead.id), outside: lead.department_id !== teamDept.id,
+    }));
+    const none = inDept.filter((p) => !map.has(p.manager_id));
+    if (none.length) teamColumns.push({ openKey: 'team:none', lead: null, members: none });
+  }
+  const showingTeams = view === 'board' && !!teamDept;
 
   const originals = byId(data.employees);
   // While dragging, says in words what letting go would do.
   const dragHint = () => {
     const person = map.get(activeId);
-    if (!overId) return view === 'chart' ? 'Drop on a team or person' : 'Drop on a department';
+    if (!overId) return view === 'chart' ? 'Drop on a team or person' : showingTeams ? 'Drop on a team' : 'Drop on a department';
     if (overId === activeId) return 'Same person';
     if (overId.startsWith('dept:')) {
       const name = deptNames.get(overId.slice(5));
@@ -497,7 +518,7 @@ export default function OrgEditor({ onClose }) {
       <div className="oe-bar">
         <div className="oe-tabs" role="group" aria-label="Group by">
           <span className="oe-tabs-label">Group by</span>
-          <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>Department</button>
+          <button type="button" aria-pressed={view === 'board'} onClick={() => { setView('board'); setTeamsOf(null); }}>Department</button>
           <button type="button" aria-pressed={view === 'chart'} onClick={() => setView('chart')}>Manager</button>
         </div>
         <div className="oe-search">
@@ -517,7 +538,8 @@ export default function OrgEditor({ onClose }) {
         <button
           type="button" className="btn btn-secondary btn-sm"
           onClick={() => {
-            if (view === 'board') setOpenDepts(openDepts.size ? new Set() : new Set(columns.map((c) => c.id)));
+            if (showingTeams) setOpenDepts(openDepts.size ? new Set() : new Set(teamColumns.map((c) => c.openKey)));
+            else if (view === 'board') setOpenDepts(openDepts.size ? new Set() : new Set(columns.map((c) => c.id)));
             else setTreeOpen(openSet.size ? new Set() : new Set(foldable.map((f) => f.id)));
           }}
         >
@@ -551,6 +573,19 @@ export default function OrgEditor({ onClose }) {
         <div className="oe-body" ref={scrollRef}>
           {view === 'chart' ? (
             <OrgTree roots={topLeads} loose={loose} vacanciesBy={vacanciesBy} looseVacancies={looseVacancies} ctx={ctx} />
+          ) : showingTeams ? (
+            <div className="oe-teams">
+              <div className="oe-crumbs">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setTeamsOf(null)}>
+                  <ArrowLeft size={14} /> All departments
+                </button>
+                <span><strong>{teamDept.name}</strong> › Teams ({teamColumns.filter((c) => c.lead).length})</span>
+                <span className="oe-hint" style={{ margin: 0 }}>Drag a person onto a team to change who they report to.</span>
+              </div>
+              <ScrollPane className="oe-panel" innerClassName="oe-columns" label={`Teams in ${teamDept.name}`}>
+                {teamColumns.map((c) => <TeamColumn key={c.openKey} {...c} ctx={ctx} />)}
+              </ScrollPane>
+            </div>
           ) : (
             <ScrollPane className="oe-panel" innerClassName="oe-columns" label="Departments">
               {columns.map((c) => <DepartmentColumn key={c.id || 'none'} {...c} ctx={ctx} />)}
