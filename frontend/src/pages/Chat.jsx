@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, AtSign, Check, Crown, Eye, Info, LogOut, MessagesSquare, Plus, Search, Send, Settings, Shield,
+  ArrowLeft, AtSign, Check, Crown, Eye, Info, LogOut, Maximize2, MessagesSquare, Minimize2, Plus, Search, Send, Settings, Shield,
   Trash2, UserMinus, UserPlus, X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { usePopup } from '../context/PopupContext';
 import Modal from '../components/Modal';
-import PageTitle from '../components/PageTitle';
 import { findColleagues } from '../api/employees';
 import {
   addMembers, createGroup, deleteGroup, getChatRights, getGroup, getMessages,
@@ -47,6 +46,19 @@ function dayLabel(iso) {
   yesterday.setDate(now.getDate() - 1);
   if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
   return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** Matches the phone breakpoint in Chat.css. */
+const PHONE_QUERY = '(max-width: 768px)';
+function useIsPhone() {
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(PHONE_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE_QUERY);
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return phone;
 }
 
 // ── @mentions ─────────────────────────────────────────────
@@ -464,6 +476,10 @@ export default function Chat() {
   const [rights, setRights] = useState({ can_create_group: false, is_moderator: false });
   const [view, setView] = useState('mine'); // 'mine' | 'all' (org admins)
   const [allGroups, setAllGroups] = useState(null);
+  const isPhone = useIsPhone();
+  // Desktop: chat can take over the whole window (phones always do once a group is open).
+  const [maximized, setMaximized] = useState(() => localStorage.getItem('chat.maximized') === '1');
+  const toggleMax = () => setMaximized((v) => { localStorage.setItem('chat.maximized', v ? '0' : '1'); return !v; });
 
   const listRef = useRef(null);
   const stickToBottom = useRef(true);
@@ -697,6 +713,24 @@ export default function Chat() {
     });
   };
 
+  // Esc leaves full screen, unless a dialog is open (it closes that instead).
+  const dialogOpen = showInfo || showNew || showSettings;
+  useEffect(() => {
+    if (!maximized || isPhone || dialogOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') { localStorage.setItem('chat.maximized', '0'); setMaximized(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [maximized, isPhone, dialogOpen]);
+
+  const maxButton = !isPhone && (
+    <button type="button" className="btn-icon btn-ghost chat-max-btn" onClick={toggleMax}
+      title={maximized ? 'Exit full screen (Esc)' : 'Full screen'} aria-label={maximized ? 'Exit full screen' : 'Full screen'}>
+      {maximized ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+    </button>
+  );
+
   const listSource = view === 'all' ? allGroups : groups;
   const shownGroups = useMemo(() => {
     const f = filter.trim().toLowerCase();
@@ -708,19 +742,9 @@ export default function Chat() {
   const headerName = detail?.name || activeGroup?.name || '';
 
   return (
-    <div className="animate-fade-in chat-page">
-      <PageTitle icon={MessagesSquare} title="Group Chat" subtitle="Work chat with your colleagues. Org admins can view all groups.">
-        <div className="chat-title-actions">
-          {rights.is_moderator && (
-            <button type="button" className="btn btn-secondary chat-settings-btn" title="Chat settings" aria-label="Chat settings" onClick={() => setShowSettings(true)}>
-              <Settings size={18} />
-            </button>
-          )}
-          {rights.can_create_group && (
-            <button type="button" className="btn btn-primary" onClick={() => setShowNew(true)}><Plus size={16} /> New group</button>
-          )}
-        </div>
-      </PageTitle>
+    <div className={`animate-fade-in chat-page${activeId ? ' chat-focus' : ''}${maximized && !isPhone ? ' chat-max' : ''}`}>
+      {/* No visible page title: the sidebar already marks Group Chat, and every pixel goes to the chat. */}
+      <h1 className="sr-only">Group Chat</h1>
 
       <div className={`glass-card chat-shell${activeId ? ' has-active' : ''}`}>
         {/* ── Left: groups ───────────────────────── */}
@@ -733,9 +757,21 @@ export default function Chat() {
               </button>
             </div>
           )}
-          <div className="chat-search chat-sidebar-search">
-            <Search size={16} />
-            <input className="input-field" placeholder="Search groups" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <div className="chat-sidebar-tools">
+            <div className="chat-search chat-sidebar-search">
+              <Search size={16} />
+              <input className="input-field" placeholder="Search groups" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            </div>
+            {rights.is_moderator && (
+              <button type="button" className="btn-icon chat-tool-btn" title="Chat settings" aria-label="Chat settings" onClick={() => setShowSettings(true)}>
+                <Settings size={17} />
+              </button>
+            )}
+            {rights.can_create_group && (
+              <button type="button" className="btn-icon chat-tool-btn primary" title="New group" aria-label="New group" onClick={() => setShowNew(true)}>
+                <Plus size={18} />
+              </button>
+            )}
           </div>
 
           <div className="chat-list">
@@ -784,6 +820,7 @@ export default function Chat() {
         <section className="chat-main">
           {!activeId ? (
             <div className="chat-placeholder">
+              {maxButton && <span className="chat-placeholder-max">{maxButton}</span>}
               <span className="chat-placeholder-icon"><MessagesSquare size={30} /></span>
               <h3>Your group chats</h3>
               <p>Pick a group on the left to start chatting.</p>
@@ -801,6 +838,7 @@ export default function Chat() {
                     <small>{detail ? detail.members.map((m) => (m.employee_id === myId ? 'You' : m.full_name.split(' ')[0])).join(', ') : ' '}</small>
                   </span>
                 </button>
+                {maxButton}
                 <button type="button" className="btn-icon btn-ghost" title="Group info" aria-label="Group info" disabled={!detail} onClick={() => setShowInfo(true)}>
                   <Info size={18} />
                 </button>
@@ -870,7 +908,7 @@ export default function Chat() {
                   ref={composerRef}
                   className="input-field"
                   rows={1}
-                  placeholder="Type a message — @ to mention"
+                  placeholder={isPhone ? 'Message' : 'Type a message — @ to mention'}
                   maxLength={MAX_LEN}
                   value={draft}
                   onChange={(e) => { setDraft(e.target.value); trackMention(e.target); }}
