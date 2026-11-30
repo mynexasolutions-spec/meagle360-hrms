@@ -236,6 +236,17 @@ function GroupInfoModal({ group, isModerator, onClose, onChanged, onGone }) {
 
   useEffect(() => { setName(group.name); setDescription(group.description || ''); }, [group.name, group.description]);
 
+  // On phones the keyboard makes the browser scroll the page to reveal the focused
+  // field; the chat screen is position: fixed under a locked body, so it stays shifted
+  // after the keyboard closes. Put the page back when a field loses focus.
+  const resetPageScroll = () => {
+    setTimeout(() => {
+      if (!document.activeElement || !document.activeElement.matches('input, textarea')) {
+        window.scrollTo(0, 0);
+      }
+    }, 50);
+  };
+
   const run = async (fn, okMsg) => {
     setBusy(true);
     try {
@@ -283,13 +294,14 @@ function GroupInfoModal({ group, isModerator, onClose, onChanged, onGone }) {
           <form className="chat-form" onSubmit={(e) => { e.preventDefault(); run(() => updateGroup(group.id, { name: name.trim(), description: description.trim() }), 'Group updated.'); }}>
             <label className="input-group">
               <span className="input-label">Group name</span>
-              <input className="input-field" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} required />
+              <input className="input-field" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} onBlur={resetPageScroll} required />
             </label>
             <label className="input-group">
               <span className="input-label">Description</span>
-              <textarea className="input-field" rows={2} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
+              <textarea className="input-field" rows={2} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} onBlur={resetPageScroll} />
             </label>
-            {dirty && <div className="chat-form-actions"><button className="btn btn-primary btn-sm" disabled={busy || !name.trim()}>Save</button></div>}
+            {/* Always rendered (just disabled) so the sheet doesn't change height while the keyboard is opening. */}
+            <div className="chat-form-actions"><button className="btn btn-primary btn-sm" disabled={!dirty || busy || !name.trim()}>Save</button></div>
           </form>
         ) : (
           <div className="chat-info-head">
