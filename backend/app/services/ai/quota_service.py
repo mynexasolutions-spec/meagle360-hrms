@@ -47,6 +47,7 @@ def is_demo_user(user: UserAccount, company: Company | None = None) -> bool:
 AI_ADMIN_ONLY_TENANT_LIMITS: dict[str, int] = {
     "nexa-solutions-llc": 20,
     "prusty-associates": 10,
+    "northlanze": 20,
 }
 AI_ADMIN_ONLY_SUBDOMAINS = set(AI_ADMIN_ONLY_TENANT_LIMITS.keys())
 AI_ADMIN_ONLY_DAILY_LIMIT = 20
