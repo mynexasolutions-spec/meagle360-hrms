@@ -24,6 +24,7 @@ import {
   X,
   CalendarDays,
   AlertCircle,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   sendAiChat,
@@ -1534,6 +1535,14 @@ export default function AiAssistant() {
 
           {/* Left Brand & Subtitle */}
           <div className="ai-head-left" style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flexShrink: 0 }}>
+            <button
+              type="button"
+              className="ai-back-btn"
+              aria-label="Back"
+              onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+            >
+              <ArrowLeft size={20} />
+            </button>
             <BotAvatar size={38} glow={true} isSpeaking={speakingMsgId !== null} />
             <div>
               <div className="ai-title-row" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1785,7 +1794,7 @@ export default function AiAssistant() {
         {/* Messages Stream / Hero Empty State */}
         <div
           ref={streamContainerRef}
-          className="ai-stream"
+          className={`ai-stream${isInputFocused ? ' ai-typing' : ''}`}
           style={{
             position: 'relative',
             flex: 1,
@@ -1842,7 +1851,7 @@ export default function AiAssistant() {
               title="Daily demo limit: 10 chats/day. Resets daily at 12:00 AM IST."
             >
               <Sparkles size={13} />
-              <span>Demo Quota: <strong>{quota.chats_remaining ?? 0}/{quota.daily_limit || 10}</strong> left today</span>
+              <span><strong>{quota.chats_remaining ?? 0} of {quota.daily_limit || 10}</strong> chats left today</span>
             </div>
           )}
 
@@ -1858,8 +1867,9 @@ export default function AiAssistant() {
                 textAlign: 'center',
                 gap: '16px',
               }}
+              className="ai-hero"
             >
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+              <div className="ai-hero-top" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
                 <div
                   onClick={phone ? handleToggleIntro : undefined}
                   style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: phone ? 'pointer' : 'default' }}
@@ -1915,7 +1925,7 @@ export default function AiAssistant() {
                 </button>
               </div>
 
-                <div>
+                <div className="ai-hero-greet">
                   <h2
                     style={{
                       margin: 0,
@@ -2456,7 +2466,7 @@ export default function AiAssistant() {
                 border: 'none',
                 background:
                   !input.trim() || loading || isRecording || Boolean(quota?.is_demo && quota?.limit_reached)
-                    ? 'linear-gradient(135deg, #94a3b8 0%, #64748b 100%)'
+                    ? 'linear-gradient(135deg, #a5b4fc 0%, #c4b5fd 100%)'
                     : 'linear-gradient(135deg, #2563eb 0%, #4f46e5 55%, #7c3aed 100%)',
                 color: '#ffffff',
                 display: 'flex',

@@ -6303,14 +6303,23 @@ body input::placeholder, body textarea::placeholder { color: #475569; opacity: 1
 
 /* ── Meagle360 AI v2: chat-app layout on phones, top bar stays ── */
 .ai-more-btn { display: none; }
+.ai-back-btn { display: none; }
 
 @media (max-width: 768px) {
-  /* fill exactly the space between the top bar and the bottom nav */
+  /* Full screen like a messaging app: covers the top bar and bottom nav (modals sit above at z 1000). */
   .app-content.ai-route {
-    padding: 0 !important; overflow: hidden !important; flex: none !important;
-    height: calc(100dvh - var(--topbar-height) - 64px - env(safe-area-inset-bottom, 0px)) !important;
-    max-height: calc(100dvh - var(--topbar-height) - 64px - env(safe-area-inset-bottom, 0px)) !important;
+    position: fixed !important; inset: 0 !important; z-index: 200;
+    padding: 0 !important; margin: 0 !important; overflow: hidden !important; flex: none !important;
+    height: 100dvh !important; max-height: 100dvh !important;
+    background: #fff;
   }
+  body:has(.app-content.ai-route) { overflow: hidden; }
+  body:has(.app-content.ai-route) .mobile-bottom-nav { display: none !important; }
+  .ai-back-btn {
+    display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0;
+    margin-left: -6px; border: none; background: transparent; color: #334155; border-radius: 12px; cursor: pointer;
+  }
+  .ai-head { padding-top: calc(8px + env(safe-area-inset-top, 0px)) !important; }
   .app-content.ai-route > div { height: 100% !important; }
   .ai-card { height: 100% !important; min-height: 0 !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; }
 }
@@ -6340,6 +6349,23 @@ body input::placeholder, body textarea::placeholder { color: #475569; opacity: 1
   .ai-more-help { border: none; background: none; color: #2563eb; font-weight: 700; font-size: 0.82rem; padding: 6px 12px; cursor: pointer; }
   .ai-stream { scrollbar-width: none; -ms-overflow-style: none; }
   .ai-stream::-webkit-scrollbar { display: none; }
+
+  /* calmer background: no dot grid behind the content */
+  .ai-stream { background-image: none !important; background-color: #fff !important; }
+
+  /* quota chip sits clear of the mascot */
+  .ai-quota { margin: 2px 0 14px !important; padding: 5px 12px !important; }
+
+  /* compact suggestion cards so all four fit above the input */
+  .ai-hero { gap: 10px !important; }
+  .ai-hero-pills { gap: 6px !important; }
+  .ai-hero-pills button { min-height: 44px !important; padding: 6px 10px !important; }
+  .ai-hero-greet h2 { font-size: 1.2rem !important; }
+
+  /* keyboard open: drop the mascot, greeting and quota so the suggestions and input keep the room */
+  .ai-stream.ai-typing .ai-hero-top,
+  .ai-stream.ai-typing .ai-hero-greet,
+  .ai-stream.ai-typing .ai-quota { display: none !important; }
 }
 
 /* ── SelectMenu: styled dropdown (replaces native <select> popups) ── */

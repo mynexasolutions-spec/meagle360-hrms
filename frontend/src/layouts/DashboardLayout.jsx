@@ -191,7 +191,8 @@ export default function DashboardLayout() {
 
       {/* Main Content Area */}
       <div className={`app-main ${!sidebarOpen ? 'sidebar-collapsed' : ''}`}>
-        {(location.pathname !== '/ai-assistant' || isPhone) && <TopBar onToggleSidebar={handleToggleSidebar} />}
+        {/* Meagle AI is full screen on every device: its own header carries a back button on phones. */}
+        {location.pathname !== '/ai-assistant' && <TopBar onToggleSidebar={handleToggleSidebar} />}
         <main
           className={`app-content${location.pathname === '/ai-assistant' ? ' ai-route' : ''}`}
           style={
