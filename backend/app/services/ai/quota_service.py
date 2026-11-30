@@ -42,30 +42,26 @@ def is_demo_user(user: UserAccount, company: Company | None = None) -> bool:
     return False
 
 
-# TEMPORARY (testing): tenants where Meagle AI is restricted to the Org Admin only.
-# Managers/Employees are locked out; the Org Admin gets the configured daily limit.
-AI_ADMIN_ONLY_TENANT_LIMITS: dict[str, int] = {
-    "nexa-solutions-llc": 20,
-    "prusty-associates": 10,
-    "northlanze": 20,
-}
-AI_ADMIN_ONLY_SUBDOMAINS = set(AI_ADMIN_ONLY_TENANT_LIMITS.keys())
+# Meagle AI is locked to the Org Admin on EVERY tenant by default (Managers/Employees get 403).
+# The Org Admin gets AI_ADMIN_ONLY_DAILY_LIMIT chats/day unless the tenant is listed below.
+# Only the Quick Demo accounts (DEMO_EMAILS) are exempt: they keep the demo limit.
 AI_ADMIN_ONLY_DAILY_LIMIT = 20
+AI_TENANT_LIMIT_OVERRIDES: dict[str, int] = {
+    "prusty-associates": 10,
+}
 
 
-def is_ai_admin_only_tenant(company: Company | None) -> bool:
-    """True if Meagle AI is restricted to the Org Admin for this tenant."""
-    if company is None:
-        return False
-    return (company.subdomain or "").strip().lower() in AI_ADMIN_ONLY_SUBDOMAINS
+def is_quick_demo_account(user: UserAccount) -> bool:
+    """True only for the 1-click Quick Demo logins (exempt from the admin-only lock)."""
+    return (user.email or "").strip().lower() in DEMO_EMAILS
 
 
 def get_ai_admin_only_daily_limit(company: Company | None) -> int:
-    """Return the daily AI chat limit for an admin-only tenant."""
+    """Daily AI chat limit for the Org Admin of a tenant (default 20)."""
     if company is None:
         return AI_ADMIN_ONLY_DAILY_LIMIT
     sub = (company.subdomain or "").strip().lower()
-    return AI_ADMIN_ONLY_TENANT_LIMITS.get(sub, AI_ADMIN_ONLY_DAILY_LIMIT)
+    return AI_TENANT_LIMIT_OVERRIDES.get(sub, AI_ADMIN_ONLY_DAILY_LIMIT)
 
 
 def is_org_admin(user: UserAccount) -> bool:
@@ -76,8 +72,10 @@ def is_org_admin(user: UserAccount) -> bool:
 
 
 def enforce_ai_role_access(user: UserAccount, company: Company | None) -> None:
-    """Raise HTTP 403 when a non-Org-Admin uses AI on an admin-only tenant."""
-    if is_ai_admin_only_tenant(company) and not is_org_admin(user):
+    """Raise HTTP 403 when a non-Org-Admin (other than a Quick Demo account) uses AI."""
+    if is_quick_demo_account(user):
+        return
+    if not is_org_admin(user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Meagle AI is currently available only to the Organization Admin for this workspace.",
@@ -97,13 +95,12 @@ def get_user_chat_quota(
     company: Company | None = None,
 ) -> dict[str, Any]:
     """Retrieve today's AI chat usage and remaining limit for a user."""
-    if is_ai_admin_only_tenant(company):
-        # is_demo=True keeps the existing frontend quota UI / limit-reached handling working.
-        demo = True
-        limit = get_ai_admin_only_daily_limit(company)
+    # is_demo=True keeps the existing frontend quota UI / limit-reached handling working.
+    demo = True
+    if is_quick_demo_account(user):
+        limit = DEFAULT_DEMO_DAILY_CHAT_LIMIT
     else:
-        demo = is_demo_user(user, company)
-        limit = DEFAULT_DEMO_DAILY_CHAT_LIMIT if demo else None
+        limit = get_ai_admin_only_daily_limit(company)
 
     start_of_day_utc = get_start_of_ist_day_utc()
 

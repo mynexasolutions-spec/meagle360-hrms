@@ -13,7 +13,7 @@ from app.models.ai_chat_usage import AIChatUsage
 from app.services.ai.quota_service import (
     DEFAULT_DEMO_DAILY_CHAT_LIMIT,
     is_demo_user,
-    is_ai_admin_only_tenant,
+    is_quick_demo_account,
     get_ai_admin_only_daily_limit,
     enforce_ai_role_access,
     get_user_chat_quota,
@@ -30,7 +30,6 @@ def test_prusty_associates_admin_only_and_10_limit():
         subdomain="prusty-associates",
         plan_tier="trial",
     )
-    assert is_ai_admin_only_tenant(prusty) is True
     assert get_ai_admin_only_daily_limit(prusty) == 10
 
     admin_role = Role(id=uuid.uuid4(), company_id=prusty.id, name="Admin", permissions={})
@@ -46,6 +45,26 @@ def test_prusty_associates_admin_only_and_10_limit():
     with pytest.raises(HTTPException) as exc_info:
         enforce_ai_role_access(emp_user, prusty)
     assert exc_info.value.status_code == 403
+
+
+def test_default_tenant_locked_to_admin_with_20_limit():
+    for sub in ("meaglecorp360", "northlanze", "some-new-tenant"):
+        co = Company(id=uuid.uuid4(), name=sub, subdomain=sub, plan_tier="standard")
+        assert get_ai_admin_only_daily_limit(co) == 20
+        admin_role = Role(id=uuid.uuid4(), company_id=co.id, name="Admin", permissions={})
+        mgr_role = Role(id=uuid.uuid4(), company_id=co.id, name="Manager", permissions={})
+        enforce_ai_role_access(UserAccount(email="a@x.com", role=admin_role), co)
+        with pytest.raises(HTTPException) as exc_info:
+            enforce_ai_role_access(UserAccount(email="m@x.com", role=mgr_role), co)
+        assert exc_info.value.status_code == 403
+
+
+def test_quick_demo_accounts_exempt_from_lock():
+    co = Company(id=uuid.uuid4(), name="Meagle", subdomain="meaglecorp360", plan_tier="standard")
+    emp_role = Role(id=uuid.uuid4(), company_id=co.id, name="Employee", permissions={})
+    sarah = UserAccount(email="sarah@meagle360.com", role=emp_role)
+    assert is_quick_demo_account(sarah) is True
+    enforce_ai_role_access(sarah, co)
 
 
 def test_is_demo_user():
