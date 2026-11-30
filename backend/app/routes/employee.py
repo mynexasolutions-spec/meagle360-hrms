@@ -236,8 +236,14 @@ def update_employee(
     current_user: UserAccount = Depends(require_permissions("employees:write")),
 ):
     svc = EmployeeService(db, company_id)
+    payload = data.model_dump(exclude_unset=True)
+    if "date_of_hire" in payload:
+        if not any(r.name == "Admin" for r in current_user.all_roles):
+            raise HTTPException(status_code=403, detail="Only an org admin can change the date of hire")
+        if payload["date_of_hire"] is None:
+            payload.pop("date_of_hire")
     try:
-        emp = svc.update_employee(employee_id, data.model_dump(exclude_unset=True), current_user.employee_id)
+        emp = svc.update_employee(employee_id, payload, current_user.employee_id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not emp:

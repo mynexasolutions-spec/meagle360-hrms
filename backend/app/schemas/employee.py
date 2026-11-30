@@ -42,6 +42,7 @@ class EmployeeUpdate(BaseModel):
     site_id: UUID | None = None
     employment_status: str | None = None
     photo_url: str | None = None
+    date_of_hire: date | None = None
     personal_email: str | None = None
     phone: str | None = None
     date_of_birth: date | None = None

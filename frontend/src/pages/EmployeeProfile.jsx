@@ -45,6 +45,7 @@ const EMPTY_EDIT_FORM = {
   full_name: '',
   site_id: '',
   photo_url: '',
+  date_of_hire: '',
   personal_email: '',
   phone: '',
   date_of_birth: '',
@@ -139,6 +140,7 @@ export default function EmployeeProfile() {
         full_name: empRes.data.full_name,
         site_id: empRes.data.site_id || '',
         photo_url: empRes.data.photo_url || '',
+        date_of_hire: empRes.data.date_of_hire || '',
         personal_email: empRes.data.personal_email || '',
         phone: empRes.data.phone || '',
         date_of_birth: empRes.data.date_of_birth || '',
@@ -188,6 +190,7 @@ export default function EmployeeProfile() {
         full_name: editForm.full_name,
         site_id: editForm.site_id || null,
         photo_url: editForm.photo_url || null,
+        ...(user?.role_name === 'Admin' && editForm.date_of_hire ? { date_of_hire: editForm.date_of_hire } : {}),
         personal_email: editForm.personal_email || null,
         phone: editForm.phone || null,
         date_of_birth: editForm.date_of_birth || null,
@@ -604,6 +607,18 @@ export default function EmployeeProfile() {
                 onChange={(e) => setEditForm({ ...editForm, photo_url: e.target.value })}
               />
             </div>
+            {user?.role_name === 'Admin' && (
+              <div className="input-group">
+                <label className="input-label">Date of Hire</label>
+                <input
+                  type="date"
+                  className="input-field"
+                  value={editForm.date_of_hire}
+                  onChange={(e) => setEditForm({ ...editForm, date_of_hire: e.target.value })}
+                  required
+                />
+              </div>
+            )}
             <div className="input-group">
               <label className="input-label">Site</label>
               <select
