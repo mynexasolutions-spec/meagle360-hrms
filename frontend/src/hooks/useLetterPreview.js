@@ -49,14 +49,17 @@ export default function useLetterPreview(defaultZoom = 0.58, naturalWidth = 794)
 
   const fitZoom = useCallback(() => clamp((boxW - 4) / natural.w), [boxW, natural.w, clamp]);
 
+  // Until HR zooms by hand, the page follows the pane's width (window resize,
+  // sidebar opened or closed, layout stacked), so it is never cut off.
   useEffect(() => {
-    if (isMobile && autoFit && boxW > 0) setZoom(fitZoom());
-  }, [isMobile, autoFit, boxW, fitZoom]);
+    if (autoFit && boxW > 0) setZoom(fitZoom());
+  }, [autoFit, boxW, fitZoom]);
 
   const zoomIn = () => { setAutoFit(false); setZoom((z) => clamp(z + 0.05)); };
   const zoomOut = () => { setAutoFit(false); setZoom((z) => clamp(z - 0.05)); };
   const fit = () => {
-    if (isMobile) { setAutoFit(true); if (boxW > 0) setZoom(fitZoom()); } else setZoom(defaultZoom);
+    setAutoFit(true);
+    if (boxW > 0) setZoom(fitZoom());
   };
 
   // Two-finger pinch.

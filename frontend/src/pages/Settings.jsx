@@ -41,6 +41,8 @@ export default function Settings() {
     website: '',
     company_address: '',
     footer_text: '',
+    registered_address: '',
+    cin_number: '',
   });
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingSignature, setUploadingSignature] = useState(false);
@@ -59,6 +61,8 @@ export default function Settings() {
         website: company.website || '',
         company_address: company.company_address || '',
         footer_text: company.footer_text || '',
+        registered_address: company.registered_address || '',
+        cin_number: company.cin_number || '',
       });
     }
   }, [company]);
@@ -545,6 +549,26 @@ export default function Settings() {
                   placeholder="e.g. Plot 45, Sector 62, Noida, UP - 201301"
                   value={brandingForm.company_address}
                   onChange={(e) => setBrandingForm({ ...brandingForm, company_address: e.target.value })}
+                />
+              </div>
+
+              <div className="input-group">
+                <label className="input-label">Registered Office (shown in letter footers)</label>
+                <input
+                  className="input-field"
+                  placeholder="Leave blank if same as the official address"
+                  value={brandingForm.registered_address}
+                  onChange={(e) => setBrandingForm({ ...brandingForm, registered_address: e.target.value })}
+                />
+              </div>
+
+              <div className="input-group">
+                <label className="input-label">CIN Number</label>
+                <input
+                  className="input-field"
+                  placeholder="e.g. U72900DL2020PTC123456"
+                  value={brandingForm.cin_number}
+                  onChange={(e) => setBrandingForm({ ...brandingForm, cin_number: e.target.value })}
                 />
               </div>
 
