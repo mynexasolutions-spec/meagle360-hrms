@@ -1844,3 +1844,295 @@
   font-size: 11px;
   color: #64748b;
 }
+
+/* ── No truncation + fluid / widescreen layout (final overrides) ── */
+.job-title,
+.job-dept {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* Cards size themselves: as many ~300px columns as fit, at every width */
+.careers-jobs-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+
+/* Stretch the page containers on large / ultrawide monitors */
+@media (min-width: 1600px) {
+  .careers-header-container,
+  .careers-hero-container,
+  .careers-main {
+    max-width: 1600px;
+  }
+}
+
+@media (min-width: 1920px) {
+  .careers-header-container,
+  .careers-hero-container,
+  .careers-main {
+    max-width: 1800px;
+  }
+
+  .careers-jobs-grid {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 24px;
+  }
+}
+
+@media (min-width: 2400px) {
+  .careers-header-container,
+  .careers-hero-container,
+  .careers-main {
+    max-width: 2200px;
+  }
+}
+
+.job-location {
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.job-location svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* ── Widescreen readability: heavier weight for grey / secondary text ── */
+@media (min-width: 1440px) {
+  /* Body copy & paragraphs → medium */
+  .careers-hero-subtitle,
+  .careers-search-bar input::placeholder,
+  .careers-no-jobs-desc,
+  .drawer-text,
+  .drawer-list,
+  .doc-paragraph,
+  .doc-list-item,
+  .doc-footer-note,
+  .resume-dropzone-hint,
+  .skill-picker-hint {
+    font-weight: 500;
+  }
+
+  /* Short labels & meta (dept, location, date, chips) → semibold */
+  .careers-filter-label,
+  .careers-select,
+  .job-dept,
+  .job-location,
+  .job-date,
+  .job-type-pill,
+  .careers-modal-dept,
+  .drawer-chips,
+  .doc-chip,
+  .resume-dropzone-text,
+  .skill-picker-cat {
+    font-weight: 600;
+  }
+}
+
+/* ── Widescreen typography scale (fonts + modal width grow with screen) ── */
+@media (min-width: 1600px) {
+  .careers-hero-subtitle { font-size: 17px; }
+  .careers-filter-label { font-size: 13px; }
+  .careers-select { font-size: 14px; }
+
+  .job-title { font-size: 16px; }
+  .job-dept,
+  .job-location { font-size: 13px; }
+  .job-type-pill,
+  .job-date { font-size: 12px; }
+  .job-apply-btn { font-size: 13px; padding: 8px 20px; }
+
+  .careers-modal-card,
+  .careers-modal-card.doc-modal { max-width: 760px; }
+  .careers-modal-title { font-size: 21px; }
+  .careers-modal-dept { font-size: 14px; }
+  .doc-chip { font-size: 13px; }
+  .doc-section-heading { font-size: 15px; }
+  .doc-paragraph,
+  .doc-list-item { font-size: 15px; }
+  .doc-footer-note { font-size: 13px; }
+  .btn-doc-apply,
+  .btn-close-border { font-size: 15px; }
+  .form-label { font-size: 13px; }
+  .form-input { font-size: 14px; }
+}
+
+@media (min-width: 1920px) {
+  .careers-hero-subtitle { font-size: 18px; }
+  .careers-filter-label { font-size: 14px; }
+  .careers-select { font-size: 15px; }
+
+  .job-title { font-size: 17px; }
+  .job-dept,
+  .job-location { font-size: 14px; }
+  .job-type-pill,
+  .job-date { font-size: 13px; }
+  .job-apply-btn { font-size: 14px; padding: 9px 22px; }
+  .careers-jobs-grid { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
+
+  .careers-modal-card,
+  .careers-modal-card.doc-modal { max-width: 880px; }
+  .doc-modal .careers-modal-header { padding: 24px 32px; }
+  .doc-modal .careers-modal-body { padding: 28px 36px; }
+  .doc-modal .careers-modal-footer { padding: 18px 32px; }
+  .careers-modal-title { font-size: 23px; }
+  .careers-modal-dept { font-size: 15px; }
+  .doc-chip { font-size: 14px; padding: 5px 13px; }
+  .doc-section-heading { font-size: 17px; }
+  .doc-paragraph,
+  .doc-list-item { font-size: 16px; line-height: 1.7; }
+  .doc-footer-note { font-size: 14px; }
+  .btn-doc-apply,
+  .btn-close-border { font-size: 16px; }
+  .form-label { font-size: 14px; }
+  .form-input { font-size: 15px; }
+}
+
+@media (min-width: 2400px) {
+  .careers-hero-subtitle { font-size: 20px; }
+  .careers-filter-label { font-size: 15px; }
+  .careers-select { font-size: 16px; }
+
+  .job-title { font-size: 19px; }
+  .job-dept,
+  .job-location { font-size: 15px; }
+  .job-type-pill,
+  .job-date { font-size: 14px; }
+  .job-apply-btn { font-size: 15px; padding: 10px 24px; }
+  .careers-jobs-grid { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
+
+  .careers-modal-card,
+  .careers-modal-card.doc-modal { max-width: 1000px; }
+  .careers-modal-title { font-size: 26px; }
+  .careers-modal-dept { font-size: 16px; }
+  .doc-chip { font-size: 15px; }
+  .doc-section-heading { font-size: 19px; }
+  .doc-paragraph,
+  .doc-list-item { font-size: 18px; }
+  .doc-footer-note { font-size: 15px; }
+  .btn-doc-apply,
+  .btn-close-border { font-size: 17px; }
+  .form-label { font-size: 15px; }
+  .form-input { font-size: 16px; }
+}
+
+/* ── Apply form: fixed footer, 2-column on wide screens, scroll cues ── */
+/* Mobile browsers: use the dynamic viewport so the modal isn't cut by the URL bar */
+@supports (height: 100dvh) {
+  .careers-modal-card {
+    max-height: calc(100dvh - 48px);
+  }
+}
+
+/* Form fills the card; only the body scrolls, footer stays pinned */
+.apply-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.apply-form-body {
+  min-height: 0;
+  scrollbar-gutter: stable;
+  /* Scroll shadows: appear only when there is more content above / below */
+  background:
+    linear-gradient(#ffffff 30%, rgba(255, 255, 255, 0)) top / 100% 28px no-repeat local,
+    linear-gradient(rgba(255, 255, 255, 0), #ffffff 70%) bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(15, 23, 42, 0.14), rgba(15, 23, 42, 0)) top / 100% 12px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(15, 23, 42, 0.14), rgba(15, 23, 42, 0)) bottom / 100% 12px no-repeat scroll;
+  background-color: #ffffff;
+}
+
+.apply-form-error {
+  scroll-margin: 12px;
+}
+
+.apply-form .form-input:invalid:focus {
+  scroll-margin: 24px;
+}
+
+.apply-form-col > .form-group:last-child {
+  margin-bottom: 0;
+}
+
+.apply-form-col + .apply-form-col {
+  margin-top: 18px;
+}
+
+/* Two columns once there is room: details left, resume / skills / note right */
+@media (min-width: 1280px) {
+  .careers-modal-card.apply-modal {
+    max-width: 980px;
+  }
+
+  .apply-form-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: start;
+  }
+
+  .apply-form-col + .apply-form-col {
+    margin-top: 0;
+    padding-left: 32px;
+    border-left: 1px solid #eef2f7;
+    margin-left: -16px;
+  }
+
+  .apply-form-footer .btn-apply-full {
+    flex: 0 0 auto;
+    min-width: 220px;
+    order: 2;
+  }
+
+  .apply-form-footer .btn-close-border {
+    order: 1;
+  }
+}
+
+@media (min-width: 1920px) {
+  .careers-modal-card.apply-modal { max-width: 1100px; }
+  .apply-modal .careers-modal-header { padding: 24px 32px; }
+  .apply-modal .careers-modal-body { padding: 28px 36px; }
+  .apply-modal .careers-modal-footer { padding: 18px 32px; }
+  .apply-form-grid { column-gap: 44px; }
+  .apply-form-col + .apply-form-col { padding-left: 44px; margin-left: -22px; }
+}
+
+@media (min-width: 2400px) {
+  .careers-modal-card.apply-modal { max-width: 1240px; }
+}
+
+/* Widescreen font scale for the apply form */
+@media (min-width: 1600px) {
+  .btn-apply-full { font-size: 15px; }
+  .resume-dropzone-text { font-size: 13px; }
+  .resume-dropzone-hint { font-size: 12px; }
+  .skill-picker-hint { font-size: 13px; }
+  .skill-chip { font-size: 13px; }
+  .skill-chip-years { font-size: 12px; }
+  .skill-picker-cat { font-size: 12px; }
+}
+
+@media (min-width: 1920px) {
+  .btn-apply-full { font-size: 16px; padding: 13px 24px; }
+  .resume-dropzone-text { font-size: 14px; }
+  .resume-dropzone-hint { font-size: 13px; }
+  .skill-picker-hint { font-size: 14px; }
+  .skill-chip { font-size: 14px; }
+  .skill-chip-years { font-size: 13px; }
+  .skill-picker-cat { font-size: 13px; }
+}
+
+@media (min-width: 2400px) {
+  .btn-apply-full { font-size: 17px; }
+  .resume-dropzone-text { font-size: 15px; }
+  .resume-dropzone-hint { font-size: 14px; }
+  .skill-picker-hint { font-size: 15px; }
+  .skill-chip { font-size: 15px; }
+  .skill-chip-years { font-size: 14px; }
+  .skill-picker-cat { font-size: 14px; }
+}

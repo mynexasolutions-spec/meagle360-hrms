@@ -99,6 +99,14 @@ export default function CareersPage() {
   const [showToast, setShowToast] = useState(false);
 
   const fileInputRef = useRef(null);
+  const submitErrorRef = useRef(null);
+
+  // Bring a submit error into view inside the scrollable apply form
+  useEffect(() => {
+    if (submitError && submitErrorRef.current) {
+      submitErrorRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [submitError]);
 
   // Load public careers data
   useEffect(() => {
@@ -447,7 +455,7 @@ export default function CareersPage() {
           )}
         </div>
 
-        {/* ── 4-Columns Job Cards Grid (Exact Mockup Match) ───── */}
+        {/* ── Fluid Job Cards Grid (auto-fills columns by width) ── */}
         <div className="careers-jobs-grid">
           {filteredJobs.map((job) => {
             const { icon: CatIcon, cssClass } = getJobCategoryIcon(job.title, job.department_name);
@@ -665,7 +673,7 @@ export default function CareersPage() {
       {/* ── Centered Modal: Apply Form (Idea 2) ── */}
       {applyJob && (
         <div className="careers-modal-backdrop" onClick={() => setApplyJob(null)}>
-          <div className="careers-modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="careers-modal-card apply-modal" onClick={(e) => e.stopPropagation()}>
             <div className="careers-modal-header">
               <div className="careers-modal-header-left">
                 <div className="job-icon-squircle icon-blue">
@@ -691,13 +699,17 @@ export default function CareersPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmitApplication} className="careers-modal-body">
+            <form onSubmit={handleSubmitApplication} className="apply-form">
+             <div className="careers-modal-body apply-form-body">
               {submitError && (
-                <div style={{ padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 10, color: '#b91c1c', fontSize: '12px', marginBottom: 16 }}>
+                <div ref={submitErrorRef} className="apply-form-error" style={{ padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 10, color: '#b91c1c', fontSize: '12px', marginBottom: 16 }}>
                   {submitError}
                 </div>
               )}
 
+              <div className="apply-form-grid">
+              {/* Left column: personal details */}
+              <div className="apply-form-col">
               <div className="form-group">
                 <label className="form-label">
                   Full name <span className="required">*</span>
@@ -768,19 +780,10 @@ export default function CareersPage() {
                   <option value="8+ years">8+ years</option>
                 </select>
               </div>
-
-              <div className="form-group">
-                <label className="form-label">Key skills (optional)</label>
-                <p className="skill-picker-hint" style={{ marginTop: -2, marginBottom: 8 }}>
-                  Add the skills you are strongest in, with years of experience if you like. We check them against your resume.
-                </p>
-                <SkillPicker
-                  value={skills}
-                  onChange={setSkills}
-                  suggested={[...(applyJob.required_skills || []), ...(applyJob.preferred_skills || [])]}
-                />
               </div>
 
+              {/* Right column: resume, skills, cover note */}
+              <div className="apply-form-col">
               {/* Dotted Drag & Drop Resume Box */}
               <div className="form-group">
                 <label className="form-label">
@@ -813,6 +816,18 @@ export default function CareersPage() {
               </div>
 
               <div className="form-group">
+                <label className="form-label">Key skills (optional)</label>
+                <p className="skill-picker-hint" style={{ marginTop: -2, marginBottom: 8 }}>
+                  Add the skills you are strongest in, with years of experience if you like. We check them against your resume.
+                </p>
+                <SkillPicker
+                  value={skills}
+                  onChange={setSkills}
+                  suggested={[...(applyJob.required_skills || []), ...(applyJob.preferred_skills || [])]}
+                />
+              </div>
+
+              <div className="form-group">
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                   <label className="form-label" style={{ margin: 0 }}>Cover note (optional)</label>
                   <span style={{ fontSize: '0.75rem', color: '#475569' }}>{coverNote.length}/500</span>
@@ -827,8 +842,12 @@ export default function CareersPage() {
                   style={{ resize: 'vertical' }}
                 />
               </div>
+              </div>
+              </div>
+             </div>
 
-              <div className="careers-modal-footer" style={{ margin: '16px -28px -24px -28px' }}>
+              {/* Footer sits outside the scroll area so Submit is always visible */}
+              <div className="careers-modal-footer apply-form-footer">
                 <button
                   type="submit"
                   disabled={submitting}
